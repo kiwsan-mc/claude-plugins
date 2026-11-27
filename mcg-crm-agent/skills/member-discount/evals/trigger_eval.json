@@ -11,6 +11,8 @@
   {"query": "หมวดไหนคืนสินค้ามากสุด", "should_trigger": true},
   {"query": "ยอดคืนสินค้าของสมาชิก", "should_trigger": true},
   {"query": "ส่วนลดสมาชิกใช้กับช่องทางไหนมากสุด", "should_trigger": true},
+  {"query": "โปรไหนสมาชิกใช้มากสุด", "should_trigger": true},
+  {"query": "discount code ไหนสมาชิกใช้เยอะสุด", "should_trigger": true},
 
   {"query": "ใครคือลูกค้าของเรา", "should_trigger": false},
   {"query": "ข้อมูลสมาชิกเป็นยังไงบ้าง", "should_trigger": false},

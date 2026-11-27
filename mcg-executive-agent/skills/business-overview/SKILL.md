@@ -76,7 +76,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 | Sales Out (POS รายวัน) | mcg-sales-agent | **Postgres** (ทุกสาขา) |
 | สต็อก / PO / STO | mcg-inventory-agent | Synapse |
 | Product master | mcg-product-agent | Synapse |
-| Member / CRM (รายตัว) | mcg-crm-agent | Synapse (เฉพาะบางสาขา) |
+| Member / CRM (รายตัว) | mcg-crm-agent | Synapse (596 สาขา / 76 จังหวัด) |
 | เป้าขาย / Company sales | mcg-target-agent | Synapse |
 | ภาพรวมข้าม domain | **mcg-executive-agent** | **Synapse (5 servers)** ← ที่นี่ |
 
@@ -85,11 +85,11 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 2. **ห้าม mix ข้าม platform** — ที่นี่เป็น Synapse ล้วน ถ้าผู้ใช้เทียบกับตัวเลขจาก sales-agent (Postgres) ต้อง flag ว่า **คนละ platform**
 3. **อะไรตรง/ไม่ตรง** (ยืนยันจากข้อมูลจริง):
    - ✅ **ตรงกัน** Postgres ↔ Synapse sales: **Net Sales, Qty** (เทียบแล้วตรงกัน — ค่าชั่วขณะ ให้ตรวจใหม่ทุกครั้ง)
-   - ⚠️ **ไม่ตรง**: Discount, Gross · **Member** (Postgres ทุกสาขา vs CRM เฉพาะบางสาขา — นิยามต่างกัน 🚫 ห้ามเทียบ) · **Tickets/ATV** (Postgres มี, Synapse sales ไม่มี)
+   - ⚠️ **ไม่ตรง**: Discount, Gross · **Member** (Postgres ทุกสาขา vs CRM คนละ population — นิยามต่างกัน 🚫 ห้ามเทียบ) · **Tickets/ATV** (Postgres มี, Synapse sales ไม่มี)
 4. **Anchor ต้องมาจาก platform เดียวกับ tool** — ที่นี่ใช้ 4 anchor ของ Synapse เท่านั้น (ดู §2)
 5. **คำถามข้าม platform** → ตอบแยกส่วน ระบุ source ของแต่ละส่วน
 6. **🚫 ห้ามนำยอดขาย invoice (Company/Account) กับยอดขาย POS มาเทียบ / บวก / เฉลี่ยกัน** — คนละระบบต้นทาง (ยอดขาย **invoice-level** vs ยอดขาย **POS**) และคนละ population ⇒ ตัวเลขไม่ตรงกัน**โดยธรรมชาติ ไม่ใช่ข้อมูลผิด**
-7. **🚫 ห้ามนำยอด Member/CRM (subset ของบางสาขา) มาเทียบกับยอดรวมทั้งบริษัท** — ต้องระบุว่าเป็น subset เสมอ
+7. **🚫 ห้ามนำยอด Member/CRM (คนละ population กับ Sales Out) มาเทียบกับยอดรวมทั้งบริษัท** — ต้องระบุแหล่ง/ขอบเขตทุกครั้ง
 8. ℹ️ ตารางรายวันเคยหยุดชะงัก (ถึง 2026-08-13) และ **ถูกเติมกลับครบแล้ว — ปัจจุบันข้อมูลเดินหน้า** ⇒ ถ้าเจอตัวเลข 0/ว่าง ให้สงสัยข้อมูลล่าช้าแล้วเทียบ `max_date` ก่อนสรุป
 8.1 **เทียบ `max_date` ของแต่ละแหล่งก่อนวางตัวเลขไว้ตาราง/ประโยคเดียวกัน** — ตารางคนละ job เคยหยุดไม่พร้อมกันจริง (สต็อก: `fact_sales_and_stock_daily` หยุด 2026-08-13 ขณะที่ `fact_MB52` อยู่ 2026-09-22) ⇒ ขอบไม่ตรงวัน = ต้องแยกแสดงและกำกับวันที่
 9. **ทุกตัวเลขต้องมี 2 ป้ายกำกับ: แหล่ง + ช่วงวันที่** — ✅ "ยอดขายบริษัท (invoice) 1–23 ก.ย. 2026" · ❌ "ยอดขาย ฿X"
@@ -102,7 +102,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 | **ยอดขาย invoice (Company/Account)** | `fact_daily_sales_account` | `ai` (invoice) | ใบกำกับ · population **แคบกว่า** | 🚫 เทียบกับ POS ไม่ได้ |
 | เป้าขาย | `dim_target_main_lines` | `ai` | สาขา × วัน · **ไม่มี category** | ใช้กับ POS |
 | สต็อก | `fact_MB52` | `ai` | **snapshot วันเดียว** | ใช้กับยอดขายไม่ได้ (คนละช่วง) |
-| Member / CRM | `poc_fact_sales_with_crm` | `ai` | **เฉพาะบางสาขา** เท่านั้น | 🚫 ใช้แทนยอดทั้งบริษัทไม่ได้ |
+| Member / CRM | `poc_fact_sales_with_crm` | `ai` | **596 สาขา / 76 จังหวัด** (เกือบทั้งประเทศ) | 🚫 คนละ population กับ Sales Out |
 
 > 📌 ยอดเป้าและยอด POS ที่ใช้คิด achievement **ต้องเป็นช่วงวันที่เดียวกัน** เสมอ — ดูรายละเอียดกลไกที่ `mcg-target-agent` (target-achievement Step 2): เป้าเต็มเดือน ÷ ยอดจริงบางส่วน ให้ achievement ต่ำเกินจริง (วัดจริง 2026-09-24: 64.35% vs 85.61%)
 
@@ -136,13 +136,13 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 - ⚠️ **Member/CRM มี 2 แหล่ง — ต้องเลือกให้ถูก และห้ามนำมาเทียบกัน**:
   - **member ratio ทั้งบริษัท + YoY** → **mcg-sales-agent** (skill `member-analysis`, Postgres) — ครอบคลุมทุกสาขา
   - **member รายตัว / RFM / tier / CRM discount / return** → **mcg-crm-agent** (Synapse)
-  - KPI top-line ในภาพรวมนี้ใช้ `member_kpi_overview_synapse` ได้ แต่ **⚠️ เป็น subset เฉพาะบางสาขา (กทม.+ออนไลน์) ไม่ใช่ทั้งบริษัท** — ต้อง flag ทุกครั้งที่รายงาน
+  - KPI top-line ในภาพรวมนี้ใช้ `member_kpi_overview_synapse` ได้ แต่ **⚠️ เป็นคนละ population กับ Sales Out (596 สาขา / 76 จังหวัด)** — ต้อง flag ทุกครั้งที่รายงาน
 
 ## 1.5 ตัวเลขข้าม domain ต้องสอดคล้องกัน (CRITICAL)
 ถ้าตัวเลขจาก domain ต่างกันไม่ตรงกัน (เช่น Net Sales จาก Sales Out vs Actual จาก Target) → ระบุให้ชัดว่าเป็นคนละแหล่ง/นิยาม ห้ามนำเสนอเป็นตัวเลขเดียวกันโดยไม่ flag
 - ⚠️ ยอดขาย POS รายวัน (Sales Out) กับยอดขาย invoice-level (Company/Target) เป็น **คนละ population** — ห้ามบวกกันหรือเทียบกันตรง ๆ
 - 🚫 **ต้นทุน (COGS) ก็ห้ามข้ามตารางด้วย (CRITICAL)** — GP ของ Sales Out ต้องใช้ต้นทุนจาก POS fact เท่านั้น **ห้ามหยิบ Moving Cost ของตาราง invoice มาหักกับยอดขาย POS** แม้ตัวเลขจะดูใกล้กันจนน่าใช้ (ของจริง 1–20 ก.ย. 2026: POS COGS 78.1M vs invoice moving cost 77.5M → GP ต่างกัน ~0.4M; ปีก่อนต่างกันถึง 2.6M → GP% เพี้ยน 1.3pp)
-- 🚫 **ห้ามรายงาน "จำนวนบิล" / ticket / ATV / UPT ในภาพรวมนี้เด็ดขาด** — platform นี้ไม่มี invoice/ticket key ในตาราง POS และ `Total_Ticket` **ไม่ใช่จำนวนบิล** (ผลรวมทั้งเดือนใกล้เคียงกับจำนวนชิ้น ซึ่งไม่ใช่ความจริง) ถ้า user ขอ: ทั้งบริษัท → ส่งต่อ **mcg-sales-agent** (Postgres, มี ticket_count จริง); เฉพาะ member/CRM subset → `member_ticket_atv_synapse` (mcg-crm-agent)
+- 🚫 **ห้ามรายงาน "จำนวนบิล" / ticket / ATV / UPT ในภาพรวมนี้เด็ดขาด** — platform นี้ไม่มี invoice/ticket key ในตาราง POS และ `Total_Ticket` **ไม่ใช่จำนวนบิล** (ผลรวมทั้งเดือนใกล้เคียงกับจำนวนชิ้น ซึ่งไม่ใช่ความจริง) ถ้า user ขอ: ทั้งบริษัท → ส่งต่อ **mcg-sales-agent** (Postgres, มี ticket_count จริง); เฉพาะ member/CRM (คนละ population) → `member_ticket_atv_synapse` (mcg-crm-agent)
   - ⚠️ **ห้ามดึง ticket จาก platform อื่น (Postgres) มาใส่ตาราง Sales Out ของที่นี่** — ทั้งตารางจะกลายเป็นตัวเลขข้าม platform โดย source ไม่ตรงกัน (ผิด §0 กฎ 2) ให้แยกเป็นตาราง/บรรทัดต่างหากพร้อมระบุ source
 - ⚠️ **as-of ของแต่ละ domain ไม่เท่ากัน — ห้ามใช้ค่าเดียวกันทั้งรายงาน** — Sales Out / Company / สต็อก = 20 ก.ย. แต่ Member/CRM = 16 ก.ย. → หัวตารางของ Member ต้องเขียนช่วงที่เป็นจริง (1–16) และ footer ต้องแยก as-of ตาม domain ไม่ใช่ใส่ 20 ก.ย. ทั้งหมด
 
@@ -256,7 +256,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 
 **กฎ 1 — หนึ่งตัวเลข ยึดแหล่งเดียว (GP มีได้หลายค่า)**
 - GP ของ Sales Out = `Net Sales − COGS` (แหล่ง POS) · **GP ของ Target/Company = ยอดขาย `Net_Sales_BGP` − `COGS` (แหล่ง invoice) — 🔴 เกณฑ์ที่ธุรกิจสั่ง 2026-09-28** — **สองตัวนี้ไม่ใช่ตัวเลขเดียวกัน ห้ามปนกันในชุดเดียวโดยไม่ flag**
-- 🚫 ห้ามใช้ `Gross` (ราคาป้าย) เป็น GP · 🚫 ห้ามใช้ `Moving_Cost_Amount` แทน `COGS` ในรายงานนี้ — ของจริง 1–20 ก.ย. 2026 ต่างกัน 4.04M (ค่าชั่วขณะ — ห้ามนำตัวเลขไปตอบ ให้อ่านค่าจริง):
+- 🚫 ห้ามใช้ `Gross` (ราคาป้าย) เป็น GP · 🚫 ห้ามใช้ `Moving_Cost_Amount` แทน `COGS` ในรายงานนี้ — คอลัมน์เกณฑ์เดิม (`Net_Sales_Exclude_VAT` / `Moving_Cost_Amount`) **ไม่มีในตารางจริงแล้ว** อย่าเขียน query ด้วยชื่อนี้; เก็บตัวเลขด้านล่างเป็นหลักฐานเชิงประวัติเท่านั้น (ค่าชั่วขณะ — ห้ามนำไปตอบ ให้อ่านค่าจริง):
 
 | เกณฑ์ | GP | GP% |
 |---|---|---|
@@ -271,7 +271,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 - ของจริง 1–20 ก.ย. 2026: ตัวที่ถูก = 242,176,567.91 → **86.83%** · เอา Company Net Sales excl VAT (227.5M) → 81.6% ❌ · เอา POS excl VAT (229.9M) → 82.4% ❌
 
 **กฎ 3 — GP กับ achievement คนละ population ต้อง flag ทุกครั้ง**
-- GP (invoice) = **ทุกสาขา** · **ยอดขาย `Net_Sales_BGP` − `COGS`** · `Tax_Invoice_Date`
+- GP (invoice) = **ทุกสาขา** · **ยอดขาย `Net_Sales_BGP` − `COGS`** · `Date_Key`
 - achievement actual = **586 สาขาที่มีเป้า** · incl VAT · `Date_Key`
 - → วางตารางเดียวกันได้ แต่ต้องกำกับว่าเป็นคนละนิยาม/population **ห้ามบวก / เฉลี่ย / เทียบตรง ๆ** (§1.5)
 
@@ -281,7 +281,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 - `member_kpi_overview_synapse(start_date, end_date)` → net sales, members, ATV, CRM discount
 - `member_by_channel_synapse(group_by="channel", start_date, end_date)` → member แยก channel
 - ⚠️ **อย่าลงลึก** (RFM / tier / top members / return / frequency) — นั่นเป็นงานของ **mcg-crm-agent**
-- ⚠️ ตัวเลข member จากชุดนี้เป็น **subset (เฉพาะบางสาขา: กทม.+ออนไลน์)** — ห้ามนำไปเทียบหรือบวกกับ sales ทั้งบริษัท (ซึ่งครอบคลุมทุกสาขา)
+- ⚠️ ตัวเลข member จากชุดนี้เป็น **คนละ population กับ Sales Out (596 สาขา / 76 จังหวัด)** — ห้ามนำไปเทียบหรือบวกกับ sales ทั้งบริษัท (ซึ่งครอบคลุมทุกสาขา)
 
 ---
 
@@ -294,7 +294,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 3. **Sales In / สต็อก** — on-hand + aging + in-transit + overdue PO · 📌 ถ้าเป็น **รับของเข้า (Sales In / GR) ให้ตอบจำนวนชิ้นก่อน** ไม่ใช่ค่าบาท (ดู §5.2)
 4. **Product** — **จำนวนแบบระบุหน่วย** ("กี่ SKU" / "กี่รุ่น-สี" — "กี่รุ่น" = รุ่น-สี) + margin%
 5. **Target** — achievement%
-6. **Member / CRM** — member sales share + CRM discount (⚠️ subset — flag ทุกครั้ง)
+6. **Member / CRM** — member sales share + CRM discount (⚠️ คนละ population กับ Sales Out — flag ทุกครั้ง)
 7. **Key Takeaways** — 3 ข้อ (โอกาส + ความเสี่ยง + action)
 8. **Footer** — data source + period
 

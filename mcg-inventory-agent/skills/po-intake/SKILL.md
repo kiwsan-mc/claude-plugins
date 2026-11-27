@@ -44,24 +44,24 @@ tools:
 
 ## Step 1 — กำหนดช่วงเวลา (บังคับ)
 
-`po_summary_synapse` กรองด้วย PO date (`PO_Date` ในตาราง `fact_po_sto` ที่ filter `Item_Category <> '7'`) — ต้องมี start/end date (รูปแบบ `YYYY-MM-DD`)
+`po_summary_synapse` กรองด้วย PO date (`PO_Date` ในตาราง `fact_po_sto` ที่ filter `PO_No LIKE '41%'`) — ต้องมี start/end date (รูปแบบ `YYYY-MM-DD`)
 - ถ้า user ไม่ระบุ → default: `max_date` ย้อนหลัง 30 วัน (จาก anchor — แจ้ง user ว่าใช้ช่วงนี้) หรือถามกลับถ้าคลุมเครือ
 
 ## Step 2 — เลือก dimension
 
-รองรับ group_by เช่น: `vendor`, `status`, `category`, `branch`, `month`, `delivery_completed`, `approve_status`
+รองรับ group_by: `vendor`, `status`, `category`, `branch`, `region`, `brand`, `level3`, `month`
 - ถาม vendor → group_by `vendor`
-- ถาม open/pending → group_by `status` หรือ `delivery_completed`
+- ถาม open/pending → group_by `status` (ไม่มี `delivery_completed` / `approve_status` แล้ว)
 - ⚠️ **นับ "จำนวนรุ่น" = รุ่น-สี เท่านั้น** — ไม่ใช่รุ่น และไม่ใช่ SKU · SKU ≠ รุ่น ≠ รุ่น-สี (ต่างกันมาก ⇒ ผิดหน่วย = ตัวเลขผิดจริง)
   - ✅ `po_summary_synapse` / `po_summary_yoy_synapse` **คืน `model_color_count` = จำนวนรุ่น-สี แล้วทุก group_by** → ใช้ฟิลด์นี้ตอบ "จำนวนรุ่น" เป็นค่าแรก
-  - ℹ️ ใช้ `inventory_query_synapse` เป็น fallback เฉพาะเมื่อต้องการระดับ `Article_Model` (รุ่น ไม่แยกสี) หรือรายรุ่น-สี พร้อมกรอง `Item_Category <> '7'` และช่วง `PO_Date` ให้ตรงกับยอดที่อ้าง
+  - ℹ️ ใช้ `inventory_query_synapse` เป็น fallback เฉพาะเมื่อต้องการระดับ `Article_Model` (รุ่น ไม่แยกสี) หรือรายรุ่น-สี พร้อมกรอง `PO_No LIKE '41%'` และช่วง `PO_Date` ให้ตรงกับยอดที่อ้าง
   - 🚫 **ห้ามใช้ `sku_count` หรือ `model_count` ตอบเป็น "จำนวนรุ่น"**
 
 ## Step 3 — ดึงข้อมูล
 
 เรียก `po_summary_synapse(start_date=..., end_date=..., group_by=<dimension>)`
 
-ผลลัพธ์ให้: ปริมาณ PR/PO/GR/open (**หน่วย = ชิ้น**) + PO value (บาท — ใช้เมื่อ user ถามเรื่องมูลค่าเท่านั้น)
+ผลลัพธ์ให้: ปริมาณ PO/GR/ค้างส่ง (**หน่วย = ชิ้น**) + PO value (บาท — ใช้เมื่อ user ถามเรื่องมูลค่าเท่านั้น)
 · tool ยังคืนจำนวนใบ PO และจำนวน SKU มาด้วย — ⚠️ `sku_count` = จำนวน **SKU** ห้ามนำไปตอบเป็น "จำนวนรุ่น"
 
 > ⚠️ **ถ้า user ขอเทียบปีก่อน (YoY):** (1) เรียก `max_po_date_synapse` → ได้ fy_curr_start, max_date, fy_prev_start, same_day_prev แล้ว (2) เรียก `po_summary_yoy_synapse(curr_start, max_date, prev_start, same_day_prev, group_by)` → ได้ po_qty (**ชิ้น**) curr vs prev (Apple-to-Apple) แล้วคำนวณ YoY% จาก **จำนวนชิ้น** เป็นหลัก · มูลค่า (บาท) เป็นบรรทัดรอง หรือแสดงเมื่อ user ถามมูลค่าเอง
@@ -77,7 +77,7 @@ tools:
 
 > ℹ️ ทุกคอลัมน์ที่เป็นจำนวน = **จำนวนชิ้น** (ไม่ใช่ SKU และไม่ใช่รุ่น-สี) · ถ้าถาม "รับของเข้าเท่าไหร่" ให้อ่าน `GR Qty (ชิ้น)` เป็นตัวเลขหลัก · คอลัมน์มูลค่า (บาท) เป็นข้อมูลรอง — 🚫 ห้ามยก PO Value / ค้างส่ง Amount ขึ้นนำ
 
-> ⚠️ **"ค้างส่ง" ใช้ `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** — 🚫 ไม่ใช่ `Open_Quantity` (PO−GR ดิบ ต่างกันเล็กน้อย) และ 🚫 ไม่ใช่ `PO_Value` (มูลค่าเต็มใบ ไม่ใช่ส่วนที่ค้าง) · query shape + ตัวเลขที่ **§5.7 (จ)**
+> ⚠️ **"ค้างส่ง" ใช้ `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** — 🚫 ไม่ใช่ `PO_Value` (มูลค่าเต็มใบ ไม่ใช่ส่วนที่ค้าง) · query shape ที่ **§5.7 (จ)**
 
 **Key Insights** — vendor ที่**ค้างส่งเยอะ (กี่ชิ้น)** · ส่วนที่**เลยกำหนดแล้ว (กี่ชิ้น)** (มีค้างตั้งแต่ปี 2023 — ควร flag) · fulfillment rate · ของกำลังเข้าที่ต้องเตรียมพื้นที่
 
@@ -94,6 +94,6 @@ tools:
 - ✅ **"จำนวนรุ่น" = จำนวนรุ่น-สี** ไม่ใช่รุ่น และไม่ใช่ SKU
 - ✅ ถ้า user ถาม "จำนวน/กี่" **โดยไม่ระบุหน่วย → ถามกลับว่า SKU / รุ่น-สี / ชิ้น ก่อนตอบ** (ห้ามเดาแล้วตอบตัวเลขเดียว)
 - แยก PO (สั่ง) vs GR (รับเข้าจริง) vs **ค้างส่ง** (`Still_To_Delivery_*`) ให้ชัด — และแยก **"ค้างส่ง" ออกจาก "เกินกำหนด"** (`Delivery_Date` < วันนี้): ค้างส่งส่วนใหญ่ยังไม่ถึงกำหนด
-- ⚠️ **ต้องกรอง `Item_Category`** เสมอ: PO = `<> '7'` (ไม่กรอง = พอง ~28% เพราะ STO ปนเข้ามา)
+- ⚠️ **ต้องกรอง `PO_No`** เสมอ: PO = `LIKE '41%'` (ไม่กรอง = STO ปนเข้ามา)
 - ค้างส่งสูง = สัญญาณ supply delay · เลยกำหนดสูง = ปัญหาที่ต้องตาม vendor
 - ห้ามตีความ NULL เป็น 0

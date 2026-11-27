@@ -47,7 +47,8 @@ PLATFORM = re.compile(
 TOOL_OR_SERVER = re.compile(
     r"(?<![\w-])(mcg-toolbox[a-z-]*|mcg_sales_agent_wrapper|plugin_integration_hook|"
     r"pg_describe_table|pg_list_tables|max_sold_date|max_member_date_synapse|"
-    r"member_sales_agent_synapse|member_vs_nonmember|member_crm_schema_cheatsheet_synapse|"
+    r"member_sales_agent_synapse|member_lifecycle_synapse|member_basket_synapse|"
+    r"member_promotion_synapse|member_vs_nonmember|member_crm_schema_cheatsheet_synapse|"
     r"AskUserQuestion)(?![\w-])",
     re.IGNORECASE,
 )

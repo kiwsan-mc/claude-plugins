@@ -228,7 +228,7 @@ Flow การเลือก tool:
 - `ai.fact_MB52` — สต็อกคงเหลือ **snapshot ล่าสุด (วันเดียว)** → ใช้เป็น current on-hand
 - `ai.fact_sales_and_stock_daily` — สต็อกย้อนหลัง + ยอดขายรายวัน (ต้องมี date range filter เสมอ) → ใช้ทำ trend / YoY ของสต็อก
 - `ai.fact_stock_month_ending` — สต็อกสิ้นเดือน (2022-01-31 … 2026-08-31) → ใช้ดูแนวโน้มระยะยาว
-- `ai.fact_po_sto` — Purchase Order + Stock Transfer Order **รวมตารางเดียว** → แยกด้วย `Item_Category`
+- `ai.fact_po_sto` — Purchase Order + Stock Transfer Order **รวมตารางเดียว** → แยกด้วย prefix ของ `PO_No` (`41%` = PO, `80%` = STO)
 - join: `ai.dim_article` on `Article_Key`, `ai.dim_branch` on `Branch_Code_Key`
 - ⚠️ `fact_MB52` มีวันเดียว — ถ้าต้องการหลายวัน/YoY ต้องใช้ `fact_sales_and_stock_daily`
 
@@ -302,14 +302,14 @@ Flow การเลือก tool:
 - ✅ ตารางนี้มี**เฉพาะฐานคงเหลือ** → **ตรงกับ default ของธุรกิจ** จึงทำ trend/YoY ได้ (ฐาน Total ทำไม่ได้ เพราะตารางรายวันไม่มี `Stock_Total_*`)
 - ✅ **ตารางรายวันเป็นปัจจุบันแล้ว** — ล่าสุด 2026-09-23 (ตรวจ 2026-09-24) · ก่อนหน้าเคยหยุดที่ 2026-08-13 และถูกเติมกลับครบแล้ว → ใช้ทำ trend / YoY / **ยอดขายรายวัน** ได้ (ดู §5.5 และ §5.7 ฉ)
 
-**PO / STO (ai.fact_po_sto):** PO Qty = `PO_Quantity` | **GR (รับเข้าแล้ว) = `Total_GR_Quantity` — ตัวเลขหลักของคำถาม "รับของเข้า / Sales In"** | Open = `Open_Quantity` | PO Value = `PO_Value` (แสดงเฉพาะเมื่อ user ถามมูลค่า) | vendor = `Vendor_Text`
+**PO / STO (ai.fact_po_sto):** PO Qty = `PO_Quantity` | **GR (รับเข้าแล้ว) = `Total_GR_Quantity` — ตัวเลขหลักของคำถาม "รับของเข้า / Sales In"** | ค้างส่ง = `Still_To_Delivery_Quantity` | PO Value = `PO_Value` (แสดงเฉพาะเมื่อ user ถามมูลค่า) | vendor = `Vendor_Text`
 > ⚠️ **"รับของเข้าเท่าไหร่" → ตอบจำนวนชิ้นเป็นตัวเลขหลัก** (ไม่ใช่บาท) · และแยกให้ชัด **สั่ง (PO) · รับเข้าแล้ว (GR = `Total_GR_Quantity`) · ค้างส่ง (`Still_To_Delivery_Quantity`)** พร้อมระบุช่วงวันที่ (as-of) ทุกครั้ง (ดู §5.7 จ)
-- ✅ **"ค้างส่ง" = `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** (ยังต้องส่งอีกเท่าไหร่) — ⚠️ **ไม่ใช่ `Open_Quantity`** ซึ่งเป็น PO−GR ดิบ: 2026-09-23 PO open 2,707,621 vs still **2,704,900** ชิ้น (ต่าง 2,721) · STO 793,061 vs **766,744** (ต่าง 26,317) → ถาม "ค้างส่ง" ให้ใช้ `Still_To_Delivery_*`
-- ✅ ทั้งสอง measure = **0 เมื่อ `Delivery_Completed = 'X'`** (เศษเหลือแทบเป็นศูนย์ทั้งตาราง — อ่านค่าจริงจาก tool) → ใช้ `Delivery_Completed <> 'X'` เป็นตัวกรอง "ยังไม่ส่งครบ" ได้
+- ✅ **"ค้างส่ง" = `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** (ยังต้องส่งอีกเท่าไหร่) → อ่านค่าจริงจาก tool
+- ✅ ทั้งสอง measure = **0 เมื่อ `Flag_PO_All_Completed = 'X'`** → ใช้ `Flag_PO_All_Completed IS NULL` เป็นตัวกรอง "ยังไม่ส่งครบ" ได้ (live มีแค่ `'X'` / `NULL`)
 - ดู query shape + ตัวเลขที่ **§5.7 (จ)**
 - date: `PO_Date` (ทั้ง PO และ STO ใช้คอลัมน์นี้ — ตารางรวมกันแล้ว)
-- ⚠️ **ต้อง filter `Item_Category` เสมอ**: PO = `Item_Category <> '7'`, STO = `Item_Category = '7'`
-  ถ้าไม่กรอง PO จะพอง ~42% และ STO พอง ~239% (เพราะตารางรวมสองแหล่งไว้ด้วยกัน)
+- ⚠️ **ต้อง filter `PO_No` เสมอ**: PO = `PO_No LIKE '41%'`, STO = `PO_No LIKE '80%'`
+  ถ้าไม่กรอง จะปนสอง population เข้าด้วยกัน (ตารางรวม PO + STO)
 
 ## 5.3 Snapshot Pinning (CRITICAL)
 ⚠️ `ai.fact_MB52` มี **วันเดียว** (snapshot ล่าสุด) — ห้าม SUM ข้าม snapshot date:
@@ -356,7 +356,7 @@ GROUP BY f.Aging_Color_Text
 > ✅ **anchor ที่ปลอดภัยที่สุดคือ `MAX(Date_Key)` ของตารางรายวันเอง** — แม้ตอนนี้สองตารางจะตรงวันกันแล้ว การ anchor จากข้อมูลของตารางที่จะ query ยังกันปัญหานี้ซ้ำได้ · และต้อง**บอก as-of ทุกครั้ง**
 > ✅ qty ในสูตรนี้ใช้ `Stock_Quantity` = **ฐานคงเหลือ ซึ่งเป็น default ของธุรกิจ (§5.2)** → ถ้าหยิบค่าปัจจุบันเป็น `Stock_Quantity` จาก `fact_MB52` ด้วย จะเทียบกันได้ตรงเกณฑ์ — 🚫 อย่าเอาค่าปัจจุบันจาก `stock_on_hand_synapse` (ฐานรวมทั้งหมด) มาเทียบกับปีก่อน (ฐานคงเหลือ)
 
-**PO/STO YoY** — เทียบช่วงวันเท่ากัน (curr: fy_start→max_date, prev: −1 ปี) ด้วย conditional SUM บน `PO_Date` + filter `Item_Category`
+**PO/STO YoY** — เทียบช่วงวันเท่ากัน (curr: fy_start→max_date, prev: −1 ปี) ด้วย conditional SUM บน `PO_Date` + filter `PO_No` prefix (`41%` = PO, `80%` = STO)
 
 YoY% = `(curr − prev) / NULLIF(prev, 0) * 100`
 
@@ -437,7 +437,7 @@ GROUP BY Stock_Date ORDER BY Stock_Date
 📌 หลักฐาน ณ 2026-09-23 (ค่าชั่วขณะ — ห้ามนำไปตอบ)
 
 ```sql
-SELECT Item_Category,
+SELECT CASE WHEN PO_No LIKE '80%' THEN 'STO' ELSE 'PO' END AS doc_type,
   COUNT(*) AS pending_rows,
   SUM(CAST(Still_To_Delivery_Quantity AS float)) AS still_qty,
   SUM(CAST(Still_To_Delivery_Amount AS float)) AS still_amt,
@@ -445,11 +445,11 @@ SELECT Item_Category,
   SUM(CASE WHEN Delivery_Date < '<as_of>' THEN CAST(Still_To_Delivery_Amount AS float) ELSE 0 END) AS overdue_amt
 FROM ai.fact_po_sto
 WHERE Still_To_Delivery_Quantity > 0
-GROUP BY Item_Category
+GROUP BY CASE WHEN PO_No LIKE '80%' THEN 'STO' ELSE 'PO' END
 ```
 - `<as_of>` = ใช้ `max_date` จาก `max_po_date_synapse` เพื่อความสม่ำเสมอ
 - ⚠️ **ต้องบอก as_of ที่ใช้ในคำตอบเสมอ** — ขยับ as_of แค่ 1 วัน ตัวเลข "เลยกำหนด" เปลี่ยนได้มาก เพราะรายการที่ครบกำหนดพอดีวันจะสลับฝั่ง → **อ่านค่าจริงจาก tool ทุกครั้ง**
-- ⚠️ **ต้องกรอง `Item_Category`**: PO = `<> '7'` · STO = `= '7'` → ถ้าไม่กรองจะ**พองขึ้นราวหนึ่งในสาม** (อ่านค่าจริงจาก tool ทุกครั้ง)
+- ⚠️ **ต้องกรอง `PO_No`**: PO = `LIKE '41%'` · STO = `LIKE '80%'` → ถ้าไม่กรองจะปนสอง population (อ่านค่าจริงจาก tool ทุกครั้ง)
 - ✅ ตัวอย่างจริง (2026-09-23 · **PO เท่านั้น**): ค้างส่ง **2,704,900 ชิ้น · ฿209.5M** จาก 2,078 ใบ
   - **เลยกำหนดแล้ว (`Delivery_Date` < as_of) = 163,472 ชิ้น · ฿18.9M** (~6.0% ของชิ้น) — มีรายการค้างตั้งแต่ปี 2023 ควร flag
   - ยังไม่ถึงกำหนด = 2,541,440 ชิ้น · ฿190.6M

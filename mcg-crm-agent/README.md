@@ -6,6 +6,7 @@ MC Group CRM & Member Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+- **v1.2.0**: อัปเดตตาม schema จริงของ `ai.poc_fact_sales_with_crm` — `Customer_Code`, `Code`, `Price_After_Discount_Exclude_VAT`; เพิ่ม 3 tools `[ai]`-only (`member_lifecycle_synapse`, `member_basket_synapse`, `member_promotion_synapse`); แก้ scope เป็น 596 สาขา / 76 จังหวัด; ลบ pinned values ที่ล้าสมัย (2025-07-01, 86.7%, 3.5M)
 - **v1.1.19**: เก็บตกค่าที่ปักไว้ที่ lint ยังจับได้หลัง sweep แรก — `39.59%` (Discount% ตัวอย่างในช่วงเดียวกัน) · `~36%` (coverage ของ gender จาก bigdata ทั้งใน §5 และ `member-segmentation`) · `null 90%` (Province_Analysis/Head_Count_Ticket/Reference_Code) · `~1.5%` (สัดส่วนรายการที่มีส่วนลดสมาชิก) ⇒ เปลี่ยนเป็นข้อความที่ไม่ผูกตัวเลข + "อ่านค่าจริงจาก tool แล้วระบุทุกครั้ง"
 
 **v1.1.19** — บอกขอบเขตสาขาในบรรทัดแรก ไม่ใช่ซ่อนที่ footer
@@ -67,25 +68,31 @@ skills/
 | `member_discount_synapse` | CRM discount แยก discount_code / channel |
 | `member_ticket_atv_synapse` | Ticket / ATV / UPT แยก channel / branch / month |
 | `member_return_analysis_synapse` | การคืนสินค้า (return) + return rate |
-| `member_by_demographic_synapse` | Member แยก tier / gender / generation (join silver CRM master) |
+| `member_by_demographic_synapse` | Member แยก tier (join silver CRM master) — gender/generation ใช้ lifecycle แทนได้ |
+| `member_lifecycle_synapse` | ลูกค้าใหม่/เก่า, tenure, cohort, gender/generation (native `[ai]`) |
+| `member_basket_synapse` | Basket/UPT/ATV, member vs non-member, promotion participation |
+| `member_promotion_synapse` | Line-level discount code + member share (ไม่มีชื่อแคมเปญ) |
 | `member_sales_agent_synapse` | Raw T-SQL (SELECT/WITH) — fallback |
 
 ## Data Source
 
-- `ai.poc_fact_sales_with_crm` — grain `(Invoice_Code, Sequence_Item)` = 1 แถวต่อรายการขาย; มี `Member_Code` + `Invoice_Code` (ตารางเดียวใน [ai] ที่มี member identity + invoice key)
-- joins: `ai.dim_article` (Article_Key), `ai.dim_branch` (Branch_Code), `silver.crm_member_profile` / `silver.crm_bigdata_member` (Member_Code — demographic)
+- `ai.poc_fact_sales_with_crm` — 1 แถวต่อ invoice line item; มี `Customer_Code` (member identity) + `Code` (invoice key) + `Sequence` (line); ครอบคลุม 2026-09-19 ถึงปัจจุบัน (~1.48M rows, 69 วัน)
+- joins: `ai.dim_article` (Article_Key), `ai.dim_branch` (Branch_Code_Key), `silver.crm_member_profile` / `silver.crm_bigdata_member` (tier — demographic)
 
 ## ข้อควรระวัง (ข้อมูล)
 
-1. **ตารางคือยอดขายทั้งหมด (member + non-member)** — `Member_Code` เป็นค่าว่าง 86.7% ของแถว; member-attributed net sales ≈ 16.6% ของรวม → member vs non-member แยกได้จากตารางนี้
-2. **Member penetration ต่างกันตาม channel** — OFFLINE (~64%) และ MCSHOP.COM (~62%) member-driven; TIKTOK/SHOPEE/LAZADA guest-driven (member แค่ ~4-9%) → วิเคราะห์ member ต้องแยก channel เสมอ
-3. **ไม่มี YoY** — ตารางเริ่ม 2025-07-01 (ยังไม่มีปีก่อนครบ) → YoY ได้ตั้งแต่ 2026-07
-4. **ไม่มี COGS** → ไม่มี margin%
-5. ครอบคลุม ~88 สาขา (Bangkok + ecommerce) — ไม่ใช่ national
-6. **คำถามรายคน** — รหัสลูกค้าเป็น exact identifier: `M2603-013482` ≠ `M2502-013482` → ห้ามใช้ LIKE/prefix match (จะได้ยอดของสมาชิกคนอื่นโดยไม่ error); รหัสรูปแบบ `M` + YYMM + `-` + เลข 6 หลัก
+1. **ตารางคือยอดขายทั้งหมด (member + non-member)** — `Customer_Code` ว่างในแถวที่ไม่ผูกสมาชิก; อ่านสัดส่วนจริงจาก tool → member vs non-member แยกได้
+2. **Member penetration ต่างกันตาม channel** — ดู **OFFLINE / ONLINE** จาก `main_channel`; platform TIKTOK/SHOPEE/LAZADA ไม่มีในคอลัมน์นี้ (ต้องใช้ `dim_branch.Channel_Store_Sub_2`)
+3. **ไม่มี YoY** — ตารางเริ่ม 2026-09-19 (69 วัน) → ยังไม่มี base ปีก่อน
+4. **ไม่มี COGS** → ไม่มี margin% แบบ COGS; `Margin` มีบน fact row แต่ต้องตรวจนิยามก่อนใช้
+5. ครอบคลุม **596 สาขา / 76 จังหวัด** (เกือบทั้งประเทศ) — แต่ยังเป็นคนละ population กับ Sales Out
+6. **คำถามรายคน** — รหัสลูกค้าเป็น exact identifier: `M2603-013482` ≠ `M2502-013482` → ห้ามใช้ LIKE/prefix match; รูปแบบที่พบมี `M` + YYMM + `-` + เลข 6 หลัก และ `MC` + YYYYMM + `-` + `M` + เลข 6 หลัก
 
 ## Usage
 
 - "ใครคือลูกค้าของเรา / สมาชิกซื้อบ่อยแค่ไหน" → `member-segmentation`
+- "ลูกค้าใหม่ vs เก่า / tenure / ยังซื้ออยู่ไหม" → `member-segmentation` (`member_lifecycle_synapse`)
+- "UPT / ขนาดตะกร้า / member vs non-member" → `member-segmentation` (`member_basket_synapse`)
 - "ส่วนลดสมาชิกเท่าไหร่ / คืนสินค้าเยอะไหม" → `member-discount`
+- "โปร/discount code ที่สมาชิกใช้" → `member-discount` (`member_promotion_synapse`)
 - "ลูกค้า M2603-013482 มียอดซื้อเท่าไหร่" → `crm-agent` (สมาชิกรายคน — exact match รหัสลูกค้า)

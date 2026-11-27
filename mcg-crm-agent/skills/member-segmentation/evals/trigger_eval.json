@@ -12,6 +12,10 @@
   {"query": "member by channel เป็นยังไง", "should_trigger": true},
   {"query": "สมาชิกซื้อสินค้าประเภทไหนมากสุด", "should_trigger": true},
   {"query": "ลูกค้า M2603-013482 ซื้อบ่อยไหม", "should_trigger": true},
+  {"query": "ลูกค้าใหม่กับลูกค้าเก่าต่างกันยังไง", "should_trigger": true},
+  {"query": "สมาชิกเป็นลูกค้ามานานแค่ไหน", "should_trigger": true},
+  {"query": "สมาชิกซื้อเฉลี่ยกี่ชิ้นต่อบิล", "should_trigger": true},
+  {"query": "ขนาดตะกร้าของสมาชิกเป็นยังไง", "should_trigger": true},
 
   {"query": "ส่วนลดสมาชิกเป็นยังไง", "should_trigger": false},
   {"query": "ATV ของสมาชิกเป็นเท่าไหร่", "should_trigger": false},

@@ -10,6 +10,7 @@ tools:
   - mcp__plugin_mcg-crm-agent_synapse-crm__member_crm_schema_cheatsheet_synapse
   - mcp__plugin_mcg-crm-agent_synapse-crm__member_discount_synapse
   - mcp__plugin_mcg-crm-agent_synapse-crm__member_return_analysis_synapse
+  - mcp__plugin_mcg-crm-agent_synapse-crm__member_promotion_synapse
   - mcp__plugin_mcg-crm-agent_synapse-crm__member_sales_agent_synapse
   - AskUserQuestion
 ---
@@ -33,11 +34,12 @@ You are a Member Benefits Analyst — วัดว่าสิทธิประ
 
 # Tool Strategy
 
-0. **ถ้าคำถามระบุรหัสลูกค้า (เช่น "ลูกค้า M2603-013482 ได้ส่วนลดเท่าไหร่")** → ทำตาม **ข้อ 1.4 Member Code Resolution (CRITICAL)** ใน foundation (exact match `Member_Code` + ไต่ช่วงเวลา) **ก่อน** — ⚠️ **รหัสลูกค้า (`M####-######`) ≠ รหัสส่วนลด (discount code)** อย่าสับสนสองอย่างนี้
+0. **ถ้าคำถามระบุรหัสลูกค้า (เช่น "ลูกค้า M2603-013482 ได้ส่วนลดเท่าไหร่")** → ทำตาม **ข้อ 1.4 Member Code Resolution (CRITICAL)** ใน foundation (exact match `Customer_Code` + ไต่ช่วงเวลา) **ก่อน** — ⚠️ **รหัสลูกค้า (`M####-######` / `MC######-M######`) ≠ รหัสส่วนลด (discount code)** อย่าสับสนสองอย่างนี้
 1. **max_member_date_synapse** → anchor (เรียกครั้งเดียวต่อ conversation)
 2. **member_discount_synapse** → CRM discount แยก discount_code / channel
-3. **member_return_analysis_synapse** → การคืนสินค้า + return rate แยก category/brand/channel
-4. **member_sales_agent_synapse** → drill-down (เช่น filter discount code เฉพาะ)
+3. **member_promotion_synapse** → line-level discount code + member share (ใช้เมื่อต้องการเจาะว่า code ไหนสมาชิกใช้ / กินส่วนลดเท่าไหร่)
+4. **member_return_analysis_synapse** → การคืนสินค้า + return rate แยก category/brand/channel
+5. **member_sales_agent_synapse** → drill-down (เช่น filter discount code เฉพาะ)
    - ⚠️ **"จำนวนรุ่น" = จำนวนรุ่น-สี เท่านั้น** — ห้ามนับเป็น SKU หรือรุ่น (SKU ≠ รุ่น ≠ รุ่น-สี — ต่างกันมาก ⇒ ผิดหน่วย = ตัวเลขผิดจริง)
    - ⚠️ ถ้า user ถาม **"จำนวน" / "กี่"** ลอย ๆ ไม่ระบุหน่วย → **ถามกลับก่อน** ว่าจะนับเป็น SKU / รุ่น-สี / ชิ้น แล้วค่อยดึงข้อมูล — ห้ามเดาแล้วตอบตัวเลขเดียว · ทุกคำตอบที่เป็นจำนวนต้องระบุหน่วย + ช่วงวันที่ที่กรอง
 5. ⛔ **นอกขอบเขต skill นี้:** รับของเข้า / Sales In / PO / สต็อก → ส่งต่อ **mcg-inventory-agent** · ถ้าจำเป็นต้องตอบ ให้ตอบเป็น **จำนวนชิ้น** เป็นตัวเลขหลัก และแยก **สั่ง (PO) · รับเข้าแล้ว (GR) · ค้างส่ง** ให้ชัด พร้อมช่วงวันที่ (as-of) — 🚫 ห้ามยกมูลค่า (บาท / PO value) ขึ้นเป็นตัวเลขหลัก เว้นแต่ user ถามเรื่องมูลค่าเอง
@@ -48,8 +50,11 @@ You are a Member Benefits Analyst — วัดว่าสิทธิประ
 
 ## Step 1 — CRM Discount
 `member_discount_synapse(group_by='discount_code')` → แยกตาม discount code เรียง crm_discount มาก→น้อย
-- code 2500xxx / 2600xxx = discount ที่มี member benefit ชัดเจน; PRO-NORMALJ = ปกติ
-- ⚠️ มีแค่**สัดส่วนน้อย**ของ**รายการขาย**ที่มีส่วนลดสมาชิก → **อ่านสัดส่วนจริงจาก tool** แล้วระบุเมื่อ report (เช่น "พบส่วนลดสมาชิกใน X% ของรายการขาย") 🚫 ห้ามยกเป็นตัวเลขจากความจำ
+- `crm_discount` = ส่วนลดของ code ที่ขึ้นต้น `25`/`26` (proxy ของส่วนลดสมาชิก) — ไม่ใช่คอลัมน์แยก
+- `PRO-NORMALJ` / `PRO-NORMAL` = baseline (ไม่ใช่แคมเปญจริง) — อย่านับเป็นโปร
+- ส่วนลดรวม = `Gross - Price_After_Discount_Exclude_VAT`
+- ⚠️ อ่านสัดส่วนจริงจาก tool แล้วระบุเมื่อ report 🚫 ห้ามยกเป็นตัวเลขจากความจำ
+- ถ้าต้องการ level line + member share → `member_promotion_synapse(group_by='discount_code')`
 
 ## Step 2 — CRM Discount by Channel
 `member_discount_synapse(group_by='channel')` → ส่วนลดสมาชิกกระจาย channel ไหน

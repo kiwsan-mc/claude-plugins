@@ -10,6 +10,9 @@ MC Group Executive Overview Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v3.0.21** — แก้ scope member/CRM เป็น 596 สาขา / 76 จังหวัด และใช้ `Date_Key`
+- **v3.0.21**: `business-overview` เลิกเรียก member/CRM ว่า subset กทม.+ออนไลน์ — ใช้ "คนละ population กับ Sales Out (596 สาขา / 76 จังหวัด)"; เปลี่ยน `Tax_Invoice_Date` → `Date_Key`
+
 **v3.0.20** — เก็บค่าที่ปักไว้จุดสุดท้าย + lint เข้าใจ "บล็อกหลักฐาน" แล้ว
 - **v3.0.20**: ถอด `~1.8%` (ส่วนต่างระหว่างฐานคงเหลือกับฐานรวมของสต็อก) ออกจาก `business-overview` ⇒ เหลือหลักการว่า "ฐานรวมสูงกว่าฐานคงเหลือเล็กน้อย — อ่านส่วนต่างจริงจาก tool" · ตัวเลขอื่นในไฟล์ (§5.4.1 ตาราง GP 3 เกณฑ์ · achievement 3 ค่า) **ไม่แตะ** เพราะอยู่ในบล็อกที่มีทั้งวันที่และ guard อยู่แล้ว
 - **v3.0.20**: แก้ตัวตรวจ `tools/check-pinned-values.py` ให้ตรงกับกฎจริง — กฎพูดถึง **บล็อก** ไม่ใช่รายบรรทัด ⇒ ตัวตรวจเดิมยิงโดนทั้งตารางทั้งที่ caption มีวันที่+guard อยู่แล้ว · แก้ 2 จุด: (1) caption ครอบคลุมบรรทัดใต้มันจนถึง heading ถัดไป (2) รู้จักวันที่แบบไทย (`1-20 ก.ย. 2026`) ไม่ใช่แค่ `YYYY-MM-DD` ⇒ ตัวเลขที่ต้องตรวจทั้งรีโปลดจาก 55 → 38 โดยไม่มีบรรทัดไหนถูกทำให้เงียบ · เพิ่มเทสต์ 3 เคสปักพฤติกรรมนี้
@@ -76,6 +79,6 @@ skills/
 ## ขอบเขตข้อมูล (อัปเดต)
 
 - ใช้ schema `[ai]` ของ Synapse (ย้ายจาก `gold.` / `silver.` แล้ว)
-- ⚠️ **member/CRM มี 2 แหล่ง ห้ามเทียบกัน**: ภาพรวมนี้ดึง top-line member จาก `synapse-crm` (⚠️ **subset ~88 สาขา = กทม.+ออนไลน์**) ส่วน member ratio ทั้งบริษัท + YoY → **mcg-sales-agent** (`member-analysis`, Postgres ครอบคลุมทุกสาขา); เจาะลึก member รายตัว/RFM/tier → **mcg-crm-agent**
-- ⚠️ **Tickets / ATV / UPT ไม่มีใน synapse sales fact** → ทั้งบริษัทใช้ **mcg-sales-agent**; เฉพาะ member subset ใช้ `member_ticket_atv_synapse`
+- ⚠️ **member/CRM มี 2 แหล่ง ห้ามเทียบกัน**: ภาพรวมนี้ดึง top-line member จาก `synapse-crm` (⚠️ **596 สาขา / 76 จังหวัด — เกือบทั้งประเทศ แต่คนละ population กับ Sales Out**) ส่วน member ratio ทั้งบริษัท + YoY → **mcg-sales-agent** (`member-analysis`, Postgres ครอบคลุมทุกสาขา); เจาะลึก member รายตัว/RFM/tier → **mcg-crm-agent**
+- ⚠️ **Tickets / ATV / UPT ไม่มีใน synapse sales fact** → ทั้งบริษัทใช้ **mcg-sales-agent**; เฉพาะ member/CRM (คนละ population) ใช้ `member_ticket_atv_synapse`
 - ⚠️ ยอดขาย POS รายวัน กับยอดขาย invoice-level เป็นคนละ population — ไม่บวก/เทียบกันตรง ๆ

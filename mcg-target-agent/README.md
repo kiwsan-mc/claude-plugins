@@ -6,6 +6,9 @@ MC Group Sales Target Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v2.4.0** — sync กับ schema จริงของ `fact_daily_sales_account`
+- **v2.4.0**: `promotion_sales_synapse` ใช้ `Date_Key` และ **ไม่คืนจำนวนใบกำกับ** (ตารางไม่มี invoice key); `Tax_Invoice_Date` / `Tax_Invoice_No` ไม่มีในตารางจริง → ใช้ `Date_Key` และไม่สัญญา invoice count
+
 **v2.3.0** — `promotion-sales` ต่อ 2 tools ใหม่ที่ deploy แล้ว: ถามตาม **ชื่อแคมเปญ** ได้
 - **v2.3.0**: connector deploy แล้ว (2026-10-16 · image `v03.10.16` · revision `--0000081`) เพิ่ม `pos_promotion_list_synapse` + `pos_promotion_sales_synapse` เข้า toolset `sales_target_synapse_tools` ⇒ `promotion-sales` เลิก "decline" คำถามตามชื่อแคมเปญ และ **แยกสองฝั่งชัดเจน**: (ก) รหัสกลุ่มส่วนลด ระดับใบกำกับ (ข) ชื่อแคมเปญไทย ที่ร้าน · 🔴 **ห้ามรวมสองฝั่งในยอดเดียว** — คนละรหัส คนละ population
 - **v2.3.0**: เพิ่มกฎ **ชื่อแคมเปญ 1 ชื่อ = หลายรหัส** (วัดจริง: 9,412 แถว master · ชื่อไม่ซ้ำ 6,939 · **890 แถวใช้ชื่อซ้ำกับรหัสอื่น** · แย่สุดชื่อเดียวถูกใช้ **189 รหัส** · `ไม่ใช้` เป็น placeholder 103 รหัส) ⇒ ห้ามหยิบรหัสแรก ต้องถือเป็นเซตแล้วรวม หรือให้ผู้ใช้เลือกด้วย `AskUserQuestion`
@@ -84,7 +87,7 @@ skills/
 ## Data Sources
 
 - `ai.dim_target_main_lines` — เป้าขายรายวัน **ระดับสาขา × วัน เท่านั้น** (ไม่มี category/channel/cluster)
-- `ai.fact_daily_sales_account` — ยอดขายระดับ invoice (Company/Account) — ต้อง filter `Tax_Invoice_Date`
+- `ai.fact_daily_sales_account` — ยอดขายระดับ invoice (Company/Account) — ต้อง filter `Date_Key`
 
 > อัปเดต: ย้ายจาก `gold.script_sales_target` / `silver.sap_zsdr006` มาเป็น schema `[ai]` แล้ว (ตารางเดิมยังอยู่แต่เลิกใช้)
 

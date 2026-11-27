@@ -8,6 +8,9 @@ MC Group Inventory Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v1.3.22** — sync PO/STO กับ schema จริงของ `fact_po_sto`
+- **v1.3.22**: แยก PO/STO ด้วย `PO_No` prefix (`41%` = PO, `80%` = STO) แทน `Item_Category`; ค้างส่งใช้ `Still_To_Delivery_Quantity` แทน `Open_Quantity`; completed ใช้ `Flag_PO_All_Completed` แทน `Delivery_Completed`; ตัด group_by `delivery_completed` / `approve_status` ที่ tool ไม่รองรับแล้ว
+
 **v1.3.21** — กวาดค่าที่ปักไว้ (live values) ออกจากกฎ + เติม guard ให้บล็อกหลักฐาน
 - **v1.3.21**: กวาดค่าที่ปักไว้ในประโยคกฎออกทั้งปลั๊กอิน (2026-10-05): ถอดเลขที่เปลี่ยนได้ออกจากข้อความ — เศษเหลือของ `Delivery_Completed = 'X'` · ความไวของ "เลยกำหนด" ต่อ as_of · สัดส่วนสี aging ในกลุ่ม "ไม่มีขาย 90 วัน" · จำนวนสาขาในเคส T3 (ทั้ง `inventory-agent` และ `stock-health`) ⇒ เปลี่ยนเป็นข้อความที่ไม่ผูกตัวเลข ("เศษเหลือแทบเป็นศูนย์" · "เปลี่ยนได้มาก" · "ส่วนใหญ่เป็นสี GREEN · RED+PURPLE เป็นสัดส่วนน้อย" · "กระจายหลายสาขา") พร้อมสั่ง **อ่านค่าจริงจาก tool** ทุกครั้ง ตามหลักการที่บันทึกไว้แล้วว่า **กฎต้องไม่ปักค่าที่เปลี่ยนได้**
 - **v1.3.21**: บล็อกหลักฐานที่เดิมมีวันที่แต่ **ไม่มี guard** เติม caption `📌 หลักฐาน ณ <วันที่> (ค่าชั่วขณะ — ห้ามนำไปตอบ)` ใต้หัวข้อ — §5.7 (ก) ของค้าง/RED PURPLE · (ค) แนวโน้ม 3 เดือน · (ง) YoY รายเดือน · (จ) PO ค้างส่ง · (ฉ) ของค้างตามยอดขาย และตาราง vendor prefix + ยอดกระทบยอด Factory≡STO ของ `po-analysis` — **คงตัวเลขไว้เพราะเป็นหลักฐาน** แต่ห้ามนำไปตอบ (lint ข้ามทั้งบล็อกเมื่อ caption มีทั้งวันที่และ guard)

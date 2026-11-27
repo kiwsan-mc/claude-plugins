@@ -51,7 +51,7 @@ tools:
 เรียก `max_po_date_synapse(limit_rows=1)` → `max_date`, `same_day_prev`, `fy_curr_start`, `fy_prev_start`
 
 ⚠️ **`max_po_date_synapse` คืน `MAX(PO_Date)` ของทั้งตาราง — ไม่ได้กรองเฉพาะ PO**
-ตรวจ 2026-09-26: `max_date` = **2026-09-25** · แถวฝั่ง PO (`Item_Category <> '7'`) ถึง **2026-09-25** เท่ากัน แต่ฝั่ง STO (`= '7'`) หยุดที่ **2026-09-24**
+ตรวจ 2026-09-26: `max_date` = **2026-09-25** · แถวฝั่ง PO (`PO_No LIKE '41%'`) ถึง **2026-09-25** เท่ากัน แต่ฝั่ง STO (`PO_No LIKE '80%'`) หยุดที่ **2026-09-24**
 → เคยเจอเคสกลับกัน (ตรวจ 2026-09-24: anchor = 2026-09-23 แต่ฝั่ง PO หยุดที่ 2026-09-22 — วันท้ายมาจาก STO) ⇒ **ถ้าจะเทียบช่วงเวลาของ PO เพียงอย่างเดียว อย่าใช้ `max_date` ตรง ๆ** ให้ยืนยันด้วย `MAX(PO_Date)` แยกฝั่งก่อนทุกครั้ง
 → สำหรับ **มุมรวม PO+STO** ใช้ `max_date` ได้ตามปกติ
 
@@ -65,15 +65,15 @@ tools:
 
 ## Step 2 — กำหนดขอบเขต PO / STO
 
-⚠️ **ตาราง `ai.fact_po_sto` รวม PO และ STO ไว้ด้วยกัน — ต้องกรอง `Item_Category` เสมอ**
+⚠️ **ตาราง `ai.fact_po_sto` รวม PO และ STO ไว้ด้วยกัน — ต้องกรอง `PO_No` prefix เสมอ**
 
 | ต้องการ | เงื่อนไข |
 |---|---|
-| **PO + STO (มุมรวม — skill นี้)** | ไม่กรอง `Item_Category` และแยกชั้นด้วย `CASE WHEN Item_Category = '7'` |
-| PO เท่านั้น | `Item_Category <> '7'` |
-| STO เท่านั้น | `Item_Category = '7'` |
+| **PO + STO (มุมรวม — skill นี้)** | ไม่กรอง `PO_No` และแยกชั้นด้วย `CASE WHEN PO_No LIKE '80%'` |
+| PO เท่านั้น | `PO_No LIKE '41%'` |
+| STO เท่านั้น | `PO_No LIKE '80%'` |
 
-ค่าที่มีจริงในข้อมูล (ตรวจ 2026-09-24): `'0'` และ `'3'` = PO · `'7'` = STO
+ค่าที่มีจริงในข้อมูล: prefix `'41'` = PO · `'80'` = STO (ไม่มี prefix อื่น)
 🚫 ถ้าไม่กรอง จะพองแบบคาดเดาไม่ได้ — ปริมาณจริง ณ 2026-09-26: STO **16,135,844 ชิ้น** ปนกับ PO **59,266,546 ชิ้น** · มูลค่า STO ฿3,200.2M (16.2%) / PO ฿16,605.2M (83.8%) จากยอดรวม ฿19,805.4M
 
 ## Step 3 — เลือกเครื่องมือ + query
@@ -82,35 +82,35 @@ tools:
 
 | เครื่องมือ | ให้อะไร | รวม STO |
 |---|---|---|
-| `po_summary_synapse` | PO ตามรอบเวลา — qty (**ชิ้น**) / value (**บาท**) แยก vendor/category/status | ❌ กรอง `Item_Category <> '7'` แล้ว |
+| `po_summary_synapse` | PO ตามรอบเวลา — qty (**ชิ้น**) / value (**บาท**) แยก vendor/category/status | ❌ กรอง PO แล้ว (`PO_No LIKE '41%'`) |
 | `po_summary_yoy_synapse` | YoY ของ PO (Apple-to-Apple) — qty (**ชิ้น**) / value (**บาท**) | ❌ กรอง PO แล้ว |
 | `po_overdue_synapse` | PO ที่เกินกำหนดส่ง — open qty (**ชิ้น**) / PO value (**บาท**) | ❌ กรอง PO แล้ว |
 | `sto_summary_synapse` | STO ตามรอบเวลา — qty (**ชิ้น**) / value (**บาท**) | ✅ STO เท่านั้น |
 | `sto_summary_yoy_synapse` | YoY ของ STO (Apple-to-Apple) — qty (**ชิ้น**) / value (**บาท**) | ✅ STO เท่านั้น |
-| `inventory_query_synapse` | **query ตรง — ทางเดียวที่ได้มุมรวม PO+STO** | ✅ (อย่ากรอง `Item_Category`) |
+| `inventory_query_synapse` | **query ตรง — ทางเดียวที่ได้มุมรวม PO+STO** | ✅ (อย่ากรอง `PO_No`) |
 
 > ℹ️ **หน่วยของทุกเครื่องมือในตารางนี้: qty = ชิ้น · value = บาท · count = ใบ** — 🚫 value ไม่ใช่ตัวเลขหลักของคำถามเชิงปริมาณ (รวมถึง "รับของเข้าเท่าไหร่")
 > ❓ ถ้าคำถามเป็น "จำนวน" ลอย ๆ ไม่ระบุหน่วย → **ถามกลับก่อนเสมอ** ว่าจะนับเป็น SKU / รุ่น-สี / ชิ้น 🚫 ห้ามเดาแล้วตอบตัวเลขเดียว (ห้ามยึด qty เป็น default เอง)
 
 > ⚠️ **ไม่มี canned tool ตัวใดให้มุมรวม PO+STO** — มุมรวมต้องใช้ `inventory_query_synapse` เท่านั้น
-> ⚠️ **`po_overdue_synapse` นับ "ยังเปิด" ด้วย `Open_Quantity`** ไม่ใช่ `Still_To_Delivery_Quantity` — สองตัวไม่เท่ากัน (ตรวจ 2026-09-23: PO 2,707,621 vs 2,704,900 · STO 793,061 vs 766,744) → **อย่าเอาเลขจาก `po_overdue_synapse` ไปเทียบกับยอด "ค้างส่ง" ในตารางเดียวกัน** ให้บอกว่าใช้เกณฑ์ใด
+> ⚠️ **`po_overdue_synapse` ใช้ `Still_To_Delivery_Quantity`** (ค้างส่ง) — ตารางจริงไม่มี `Open_Quantity` แล้ว; ถ้าจะเทียบกับยอดค้างส่ง ให้ใช้เกณฑ์เดียวกันและบอก as_of
 > ถ้าต้องการมุมรวม + แยกตามสินค้า/แบรนด์ แล้ว JOIN `dim_article` timeout → query PO และ STO **แยกกัน** ด้วย `po_summary_synapse` + `sto_summary_synapse` แล้วรวมฝั่ง Claude (ห้ามรายงานเป็นมุมรวมถ้ารวมไม่ได้ — ให้บอกว่าแยกสองส่วน)
 
 **Query shape — ค้างส่ง / Pending (มุมรวม):**
 
 ```sql
 SELECT
-  CASE WHEN Item_Category = '7' THEN 'STO' ELSE 'PO' END AS doc_type,
+  CASE WHEN PO_No LIKE '80%' THEN 'STO' ELSE 'PO' END AS doc_type,
   COUNT(DISTINCT PO_No) AS doc_count,   -- จำนวนใบ (ไม่ซ้ำ) — 🚫 ไม่ใช่จำนวนบรรทัดสินค้า/SKU/รุ่น-สี
   SUM(CAST(Still_To_Delivery_Quantity AS float)) AS still_qty,
   SUM(CAST(Still_To_Delivery_Amount  AS float)) AS still_amt
 FROM ai.fact_po_sto
 WHERE Still_To_Delivery_Quantity > 0
-GROUP BY CASE WHEN Item_Category = '7' THEN 'STO' ELSE 'PO' END
+GROUP BY CASE WHEN PO_No LIKE '80%' THEN 'STO' ELSE 'PO' END
 ```
 
-> ✅ **"ค้างส่ง" = `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** — 🚫 ไม่ใช่ `Open_Quantity` (PO−GR ดิบ ต่างกันเล็กน้อย) และ 🚫 ไม่ใช่ `PO_Value_THB` (มูลค่าเต็มใบ ไม่ใช่ส่วนที่ค้าง)
-> ✅ ทั้งสอง measure = **0 เมื่อ `Delivery_Completed = 'X'`** → ใช้ `Still_To_Delivery_Quantity > 0` เป็นตัวกรอง "ยังไม่ส่งครบ" ได้
+> ✅ **"ค้างส่ง" = `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** — 🚫 ไม่ใช่ `PO_Value_THB` (มูลค่าเต็มใบ ไม่ใช่ส่วนที่ค้าง)
+> ✅ ทั้งสอง measure = **0 เมื่อ `Flag_PO_All_Completed = 'X'`** → ใช้ `Still_To_Delivery_Quantity > 0` เป็นตัวกรอง "ยังไม่ส่งครบ" ได้
 > ⚠️ **ต้องบอก as_of ทุกครั้ง** — ขยับ as_of 1 วัน ตัวเลข "เลยกำหนด" เปลี่ยนหลายหมื่นชิ้น เพราะรายการที่ครบกำหนดพอดีวันจะสลับฝั่ง
 > ℹ️ **"ค้างส่ง" ≠ "เกินกำหนด"** — ค้างส่ง = ยังต้องส่ง (ส่วนใหญ่ยังไม่ถึงกำหนด) · เกินกำหนด = `Delivery_Date` < as_of
 
@@ -182,7 +182,7 @@ END AS vendor_type_calc
 
 **ข้อเท็จจริงที่ตรวจยืนยันแล้ว (2026-09-24):**
 
-- **Factory ≡ STO ≡ `PO_No LIKE '8%'`** — สามเงื่อนไขนี้ให้ผลตรงกันเป๊ะ: `Factory` = ฿3,198,773,178.55 และ `Item_Category = '7'` = ฿3,198,773,178.55 เท่ากันทุกบาท
+- **Factory ≡ STO ≡ `PO_No LIKE '80%'`** — เงื่อนไขนี้ให้ผลตรงกัน (ตรวจค่าจริงจาก tool)
   → เดิมไฟล์นี้เขียนว่า Factory "ส่วนใหญ่เป็น STO" — ที่จริงคือ **100%** และเพิ่มเกณฑ์ `PO_No LIKE '8%'` ได้เป็นเงื่อนไขยืนยัน
 - **`Vendor_Text` มี dummy หลุดเข้ามา** — `Vendor_Code` `200504` = `DUMMY-REITEM` → ควรตัดออกจากอันดับ vendor (หรืออย่างน้อย flag ไว้)
 - **prefix ที่ CASE ไม่ได้แยก** — `20`/`22`/`23`/`24` ถูกยุบรวมเป็น Outsource เดียว ทั้งที่ `20` (฿9.2B, 177 ราย) กับ `22` (฿6.6B, 4 ราย) คนละธรรมชาติ — ถ้าต้องการละเอียดให้แยกชั้นด้วย `LEFT(Vendor_Code,2)`
@@ -195,11 +195,11 @@ END AS vendor_type_calc
 
 | # | กรณี | เงื่อนไขหลัก | เครื่องมือ |
 |---|---|---|---|
-| 1 | **ค้างส่ง / Pending** | `Still_To_Delivery_Quantity > 0` ไม่กรอง `Item_Category` | `inventory_query_synapse` |
-| 2 | **ตามรอบเวลา** | กรอง `PO_Date` หรือ `Expected_Date` ไม่กรอง `Item_Category` | `inventory_query_synapse` |
+| 1 | **ค้างส่ง / Pending** | `Still_To_Delivery_Quantity > 0` ไม่กรอง `PO_No` | `inventory_query_synapse` |
+| 2 | **ตามรอบเวลา** | กรอง `PO_Date` หรือ `Expected_Date` ไม่กรอง `PO_No` | `inventory_query_synapse` |
 | 3 | **แยกตาม Vendor** | มุมรวม | `inventory_query_synapse` (หรือ `po_summary_synapse` ถ้าเอาเฉพาะ PO) |
 | 4 | **แยกตามสินค้า / ประเภท** | `Level3` (category) หรือ `Level4` (Product) | `po_summary_synapse group_by='category'` (PO เท่านั้น) · Level4 ต้อง `inventory_query_synapse + JOIN dim_article` |
-| 5 | **รับเข้าแล้ว (Completed)** | `Flag_PO_All_Completed = 'X'` ไม่กรอง `Item_Category` | `inventory_query_synapse` |
+| 5 | **รับเข้าแล้ว (Completed)** | `Flag_PO_All_Completed = 'X'` ไม่กรอง `PO_No` | `inventory_query_synapse` |
 | 6 | **Vendor Performance** | วัดจาก `Delivery_Performance_Status` + `Expectected_Performance_Status` | `inventory_query_synapse` |
 
 > ℹ️ `Expectected_Performance_Status` สะกดแบบนี้จริงในตาราง (ไม่ใช่ typo) — ห้าม "แก้" ชื่อคอลัมน์
@@ -208,7 +208,7 @@ END AS vendor_type_calc
 > ℹ️ **กรณี 5 = คำถาม "รับของเข้าเท่าไหร่" → ตอบ "จำนวนชิ้นที่รับเข้า" (GR — `Total_GR_Quantity`) เป็นตัวเลขหลัก** · แยก **สั่ง (PO = `PO_Quantity`) / รับเข้าแล้ว (GR) / ค้างส่ง (`Still_To_Delivery_Quantity`)** ให้ชัด พร้อมระบุ as-of · 🚫 ห้ามตอบด้วย `PO_Value` / `PO_Value_THB` เว้นแต่ user ถามเรื่องมูลค่าเอง
 
 **กรณีที่ 2 — แยก 3 ส่วน:** 2.1 ภาพรวม (รวม + YoY) · 2.2 แยก Vendor_Type · 2.3 Top 5 vendor (ชื่อ, ประเภท, Qty (ชิ้น), Amount (บาท — แสดงเมื่อถามมูลค่า), GR (ชิ้น), ค้างส่ง (ชิ้น))
-> ⚠️ ทุกหัวคอลัมน์ที่เป็นจำนวนต้องมีหน่วยกำกับ · Qty = จำนวนสั่ง (`PO_Quantity`) · GR = รับเข้าแล้ว (`Total_GR_Quantity`) · ค้างส่ง = `Still_To_Delivery_Quantity` (🚫 ไม่ใช่ `Open_Quantity`)
+> ⚠️ ทุกหัวคอลัมน์ที่เป็นจำนวนต้องมีหน่วยกำกับ · Qty = จำนวนสั่ง (`PO_Quantity`) · GR = รับเข้าแล้ว (`Total_GR_Quantity`) · ค้างส่ง = `Still_To_Delivery_Quantity`
 
 **YoY:** 🚫 `po_summary_yoy_synapse` / `sto_summary_yoy_synapse` ให้ **PO หรือ STO อย่างใดอย่างหนึ่งเท่านั้น** — ไม่มี canned YoY สำหรับมุมรวม
 → มุมรวม YoY ต้องใช้ `inventory_query_synapse` ด้วย conditional SUM เทียบช่วงวันเท่ากัน (curr: `fy_curr_start`→`max_date`, prev: −1 ปี) แล้วคำนวณ `YoY% = (curr − prev) / NULLIF(prev, 0) * 100` เอง

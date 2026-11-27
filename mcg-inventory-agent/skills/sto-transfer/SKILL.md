@@ -37,19 +37,19 @@ tools:
 
 ไม่มี anchor tool สำหรับ STO — ใช้ `inventory_query_synapse`:
 ```sql
-SELECT CAST(MAX(PO_Date) AS date) AS max_date FROM ai.fact_po_sto WHERE Item_Category = '7'
+SELECT CAST(MAX(PO_Date) AS date) AS max_date FROM ai.fact_po_sto WHERE PO_No LIKE '80%'
 ```
 - end_date = `max_date` จาก anchor
 
 ## Step 1 — กำหนดช่วงเวลา (บังคับ)
 
-`sto_summary_synapse` กรองด้วย transfer date (`PO_Date` ในตาราง `fact_po_sto` ที่ filter `Item_Category = '7'`) — ต้องมี start/end date (รูปแบบ `YYYY-MM-DD`)
+`sto_summary_synapse` กรองด้วย transfer date (`PO_Date` ในตาราง `fact_po_sto` ที่ filter `PO_No LIKE '80%'`) — ต้องมี start/end date (รูปแบบ `YYYY-MM-DD`)
 - ถ้า user ไม่ระบุ → default: `max_date` ย้อนหลัง 30 วัน (จาก anchor — แจ้ง user) หรือถามกลับ
 - ⚠️ ถ้าผู้ใช้ถาม **"จำนวน"/"กี่"** ลอย ๆ ไม่ระบุหน่วย (ชิ้น / SKU / รุ่น-สี) → **ถามกลับก่อน** ว่าจะนับเป็นอะไร 🚫 ห้ามเดาแล้วตอบตัวเลขเดียว
 
 ## Step 2 — เลือก dimension
 
-รองรับ group_by เช่น: `status`, `branch`, `region`, `category`, `brand`, `month`, `approve_status`
+รองรับ group_by: `status`, `category`, `branch`, `region`, `brand`, `level3`, `month` (ไม่มี `approve_status` แล้ว)
 
 ⚠️ ถ้าผู้ใช้ถาม **"จำนวนรุ่น"** → ตีความ = **จำนวนรุ่น-สี** เท่านั้น 🚫 ไม่ใช่ `Article_Model` และ 🚫 ไม่ใช่ SKU — นับด้วย `COUNT(DISTINCT a.Article_Model_Color)` (join `ai.dim_article` ด้วย `Article_Key`) โดย `group_by` ของ `sto_summary_synapse` ไม่มีมิติรุ่น ต้องใช้ `inventory_query_synapse` และ**ระบุหน่วยในคำตอบเสมอ** เช่น "120 รุ่น-สี" · SKU ≠ รุ่น ≠ รุ่น-สี
 
@@ -59,7 +59,7 @@ SELECT CAST(MAX(PO_Date) AS date) AS max_date FROM ai.fact_po_sto WHERE Item_Cat
 
 ผลลัพธ์ให้: ปริมาณ **(ชิ้น)** แยก สั่งโอน (PO) / รับเข้าแล้ว (GR) / ค้างส่ง (still-to-deliver) — นำด้วย **จำนวนชิ้น** เสมอ · มูลค่า (฿) แสดง**เฉพาะเมื่อผู้ใช้ถามเรื่องมูลค่าเอง** และต้องกำกับ "(มูลค่า ฿)" ทุกครั้ง
 
-> ⚠️ **"ค้างส่ง" ของ STO ใช้ `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** (query ตรงด้วย `inventory_query_synapse`) — 🚫 **ไม่ใช่ `Open_Quantity`** ที่ tool `sto_summary_synapse` คืนมา (คนละตัวจริง: 2026-09-23 STO open 793,061 vs still **766,744** = ต่าง 26,317 ชิ้น) ⇒ ถ้าจะรายงาน "ค้างส่ง" ต้องดึงด้วย `Still_To_Delivery_*` และบอกเกณฑ์ที่ใช้ · ส่วน `sto_summary_synapse` รายงานได้ทั้ง โอน (`transfer_qty`) · รับเข้า (`gr_qty`) · ยังเปิด (`open_qty`) เป็นจำนวนชิ้น
+> ⚠️ **"ค้างส่ง" ของ STO ใช้ `Still_To_Delivery_Quantity` / `Still_To_Delivery_Amount`** — `sto_summary_synapse` รายงาน `open_qty` จาก `Still_To_Delivery_Quantity` แล้ว; ถ้าต้องการมูลค่าค้างส่งให้ query `Still_To_Delivery_Amount` และบอกเกณฑ์ที่ใช้
 
 ## Step 4 — Response
 
