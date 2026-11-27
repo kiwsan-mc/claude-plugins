@@ -1,0 +1,21 @@
+[
+  {"query": "มีเอกสาร HR อะไรบ้าง", "should_trigger": true},
+  {"query": "ค้นหาเรื่องวันลาพักผ่อน", "should_trigger": true},
+  {"query": "ลาคลอดได้กี่วัน", "should_trigger": true},
+  {"query": "สวัสดิการพนักงานมีอะไรบ้าง", "should_trigger": true},
+  {"query": "ระเบียบการทำงานจากบ้าน", "should_trigger": true},
+  {"query": "คู่มือพนักงานปี 2570", "should_trigger": true},
+  {"query": "สรุปเอกสาร HR หน้า 1", "should_trigger": true},
+  {"query": "นโยบายการลาป่วย", "should_trigger": true},
+  {"query": "เปิดเอกสาร handbook หน้า 3", "should_trigger": true},
+  {"query": "Company Knowledge มีเอกสารอะไร", "should_trigger": true},
+  {"query": "ค้นหาเอกสารเรื่องการแต่งกาย", "should_trigger": true},
+  {"query": "ข้อบังคับการมาทำงานสาย", "should_trigger": true},
+
+  {"query": "ยอดขายเดือนนี้เท่าไหร่", "should_trigger": false},
+  {"query": "สต็อกคงเหลือเท่าไหร่", "should_trigger": false},
+  {"query": "Top 10 สมาชิกที่ซื้อเยอะสุด", "should_trigger": false},
+  {"query": "เป้าขายเทียบยอดจริง", "should_trigger": false},
+  {"query": "โปรโมชันไหนขายดี", "should_trigger": false},
+  {"query": "ข้อมูลสินค้า SKU มีกี่ตัว", "should_trigger": false}
+]

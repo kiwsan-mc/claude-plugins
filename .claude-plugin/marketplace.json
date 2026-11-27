@@ -103,6 +103,17 @@
       "category": "productivity",
       "source": "./mcg-deck",
       "homepage": "https://github.com/kiwsan-mc/claude-plugins/tree/main/mcg-deck"
+    },
+    {
+      "name": "mcg-company-knowledge-agent",
+      "description": "MC Group Company Knowledge Agent — ตอบคำถามจากเอกสารบริษัท (HR, นโยบาย, คู่มือพนักงาน, สวัสดิการ, วันลา, ระเบียบการทำงาน) ผ่าน CompanyKnowledge MCP server แบบ read-only พร้อมอ้างอิงชื่อไฟล์และหน้า. ใช้เมื่อ user ถามเรื่อง HR, นโยบายบริษัท, คู่มือพนักงาน, สวัสดิการ, วันลา, ระเบียบการทำงาน, หรือค้นหา/เปิดเอกสารบริษัท",
+      "author": {
+        "name": "MC Group AI Platform",
+        "email": "ai-platform@mcjeans.com"
+      },
+      "category": "productivity",
+      "source": "./mcg-company-knowledge-agent",
+      "homepage": "https://github.com/kiwsan-mc/claude-plugins/tree/main/mcg-company-knowledge-agent"
     }
   ]
 }
