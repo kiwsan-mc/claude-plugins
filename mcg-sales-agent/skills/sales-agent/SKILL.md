@@ -219,7 +219,6 @@ When the user asks a question matching a specialized skill below, recommend it b
 | "Region" "Regional" "North/South/East" "Heatmap" | **channel-regional** | Regional x Channel Heatmap, Stock Allocation |
 | "Overview" "Dashboard" "All KPIs" "Executive summary" | **sales-dashboard** | 12 KPIs, 3 tables, 3 Key Takeaways |
 | "Artifact" "Live Dashboard" "สร้าง Dashboard" "Interactive" "HTML" "ใน Artifacts" | **mcg-office-documents** → skill `artifact-creator` | HTML dashboard + localStorage cache + Chart.js (ย้ายออกจาก sales แล้ว) |
-| "Aging" "Old stock" "Dead stock" "GREEN/RED/PURPLE" | **product-aging** | Aging Zone, Fashion Grade, Clearance opportunity |
 | "Salesman" "Sales team" "Manager" | **sales-team** | Staff/Team/Head Sales ranking |
 | "Shopee" "Lazada" "TikTok" "Marketplace breakdown" "E-commerce" | **ecommerce-channel** | Platform breakdown, Organic vs Ads, product-platform fit |
 | "Price" "Pricing" "Markdown" "List price" "Promotion" | **pricing-promotion** | Sales type, markdown depth, price elasticity |
@@ -240,7 +239,6 @@ When the user asks a question matching a specialized skill below, recommend it b
 | member-analysis | Analyzing member vs non-member ratio, ATV, and UPT |
 | channel-regional | Analyzing sales ratio by region and channel |
 | abc-analysis | ABC analysis to separate hero products from risky stock |
-| product-aging | Analyzing product aging zones (GREEN/YELLOW/RED/PURPLE) and clearance opportunity |
 | sales-team | Analyzing sales staff/manager/team performance ranking |
 | ecommerce-channel | Analyzing by platform (Shopee/Lazada/TikTok) and campaign type (Organic/Ads) |
 | pricing-promotion | Analyzing price, markdown depth, sales type, price elasticity |

@@ -62,7 +62,7 @@ skills/
 | Domain | Server | Summary tools |
 |--------|--------|---------------|
 | Sales Out | `synapse-sales` | `max_sold_date_synapse`, `dashboard_kpi_overall_synapse`, `dashboard_by_channel_synapse`, `regional_sales_yoy_synapse`, `subchannel_breakdown_synapse`, `dim_channel_list_synapse`, `sales_agent_synapse`, `retail_sales_schema_cheatsheet_synapse` |
-| Sales In / สต็อก | `synapse-inventory` | `max_stock_date_synapse`, `stock_on_hand_synapse`, `stock_value_by_aging_synapse`, `stock_in_transit_synapse`, `po_overdue_synapse` |
+| Sales In / สต็อก | `synapse-inventory` | `max_stock_date_synapse`, `stock_on_hand_synapse`, `stock_in_transit_synapse`, `po_overdue_synapse` |
 | Product | `synapse-product` | `product_dimension_summary_synapse` |
 | Target | `synapse-target` | `max_invoice_date_synapse`, `sales_target_vs_actual_synapse`, `sales_company_summary_synapse`, `sales_query_synapse`, `company_sales_schema_cheatsheet_synapse` |
 | Member/CRM (top-line) | `synapse-crm` | `max_member_date_synapse`, `member_kpi_overview_synapse`, `member_by_channel_synapse` |

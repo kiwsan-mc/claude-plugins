@@ -84,7 +84,7 @@ skills/
 
 ## Stock on Hand Measures (สต็อกคงเหลือ)
 
-`stock_on_hand_synapse` และ `stock_value_by_aging_synapse` คืน 4 measure มาตรฐานนี้:
+`stock_on_hand_synapse` คืน 4 measure มาตรฐานนี้:
 
 **⚠️ สต็อกมี 2 ฐาน (basis) — ตอบคู่กันเสมอ** (ดู §5.2 ของ inventory-agent)
 
@@ -95,7 +95,7 @@ skills/
 
 > ✅ สมการที่พิสูจน์แล้ว: `Stock_Total_Quantity` = `Stock_Quantity` + `Intransit_Quantity` + `Blocked_Quantity` (2026-09-22: 4,949,274 + 83,413 + 7,706 = **5,040,393**)
 >
-> ⚠️ `stock_on_hand_synapse` / `stock_value_by_aging_synapse` คืน **ฐานรวมทั้งหมด** — ถ้า user ถาม "สต็อกคงเหลือ" ต้องดึงฐานคงเหลือด้วย `inventory_query_synapse` (ถ้าไม่ จะเกินจริง 91,119 ชิ้น / +1.84%)
+> ⚠️ `stock_on_hand_synapse` คืน **ฐานรวมทั้งหมด** — ถ้า user ถาม "สต็อกคงเหลือ" ต้องดึงฐานคงเหลือด้วย `inventory_query_synapse` (ถ้าไม่ จะเกินจริง 91,119 ชิ้น / +1.84%)
 >
 > ⚠️ `Stock_Total_*` มีเฉพาะ `ai.fact_MB52` และ `ai.fact_stock_month_ending` — `ai.fact_sales_and_stock_daily` **ไม่มี** → trend/YoY ทำได้เฉพาะ**ฐานคงเหลือ** (`Stock_Quantity` + `Stock_Amount_Standard`) ซึ่งตรงกับ default พอดี
 >

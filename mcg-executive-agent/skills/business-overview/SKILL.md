@@ -19,7 +19,6 @@ tools:
   - mcp__plugin_mcg-executive-agent_synapse-sales__retail_sales_schema_cheatsheet_synapse
   - mcp__plugin_mcg-executive-agent_synapse-inventory__max_stock_date_synapse
   - mcp__plugin_mcg-executive-agent_synapse-inventory__stock_on_hand_synapse
-  - mcp__plugin_mcg-executive-agent_synapse-inventory__stock_value_by_aging_synapse
   - mcp__plugin_mcg-executive-agent_synapse-inventory__stock_in_transit_synapse
   - mcp__plugin_mcg-executive-agent_synapse-inventory__po_overdue_synapse
   - mcp__plugin_mcg-executive-agent_synapse-product__product_dimension_summary_synapse
@@ -240,7 +239,6 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 > ⚠️ **skill นี้ไม่มี tool ฝั่ง "รับเข้า" (GR) ในชุด tools** — มีแค่ `po_overdue_synapse` (PO เกินกำหนด) กับ tool สต็อก ⇒ ถ้า user ถาม **"รับของเข้าเท่าไหร่" / "Sales In" / "ค้างส่งเท่าไหร่"** ให้ตอบเท่าที่ชุดนี้มี (PO เกินกำหนดเป็นจำนวนชิ้น) แล้ว **ส่งคำถามฝั่งรับเข้า/Sales In ไปที่ `mcg-inventory-agent` (po-intake)** ซึ่งมี `po_summary_synapse` (คืน po_qty/gr_qty/still_qty เป็นจำนวนชิ้น) — 🚫 ห้ามเดาตัวเลขรับเข้าเอง
 
 - `stock_on_hand_synapse(group_by="aging")` → สต็อกคงเหลือ + มูลค่า แยก aging
-- `stock_value_by_aging_synapse()` → มูลค่าสต็อกแยก aging zone (qty + cost + selling)
 - 📌 **"สต็อกคงเหลือ" = ฐานคงเหลือ (`Stock_Quantity`) ตามที่ธุรกิจใช้** — ต้องระบุฐานทุกครั้ง · **ฐานรวมทั้งหมด** (`Stock_Total_*` = คงเหลือ + in-transit + blocked) ใช้เมื่อต้องการภาพรวมทั้งคลัง (สูงกว่าฐานคงเหลือเล็กน้อย — **อ่านส่วนต่างจริงจาก tool** 🚫 ห้ามยกเป็นตัวเลขจากความจำ) 🚫 ห้ามใช้ฐานรวมแทนคำว่า "สต็อกคงเหลือ" โดยไม่บอก และเมื่อรายงานมูลค่าต้นทุนต้องบอกเกณฑ์ **MV** หรือ **STD** (ตรงกับกฎใน mcg-inventory-agent)
 - ⚠️ สต็อกย้อนหลัง/YoY (`stock_daily_trend_synapse`, `stock_on_hand_yoy_synapse`) อ่านจากตารางรายวันซึ่ง **ไม่มี** คอลัมน์ `Stock_Total_*` — ใช้ `Stock_Quantity` จึง **ห้ามนำมาเทียบ/รวมกับ Stock QTY ของ snapshot ปัจจุบันในตารางเดียว**
 - `stock_in_transit_synapse(group_by="branch")` → สต็อกระหว่างทาง + blocked

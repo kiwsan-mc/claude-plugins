@@ -20,7 +20,6 @@ tools:
   - mcp__plugin_mcg-inventory-agent_synapse-inventory__describe_table_inventory_synapse
   - mcp__plugin_mcg-inventory-agent_synapse-inventory__search_columns_inventory_synapse
   - mcp__plugin_mcg-inventory-agent_synapse-inventory__stock_in_transit_synapse
-  - mcp__plugin_mcg-inventory-agent_synapse-inventory__stock_value_by_aging_synapse
   - mcp__plugin_mcg-inventory-agent_synapse-inventory__po_overdue_synapse
   - mcp__plugin_mcg-inventory-agent_synapse-inventory__sto_summary_yoy_synapse
   - mcp__plugin_mcg-inventory-agent_synapse-inventory__stock_slow_moving_synapse
@@ -153,7 +152,7 @@ Flow การเลือก tool:
    - การสั่งซื้อ → `po_summary_synapse`
    - การโอนย้าย → `sto_summary_synapse`
    - สต็อกระหว่างทาง/blocked → `stock_in_transit_synapse`
-   - มูลค่าสต็อกแยก aging → `stock_value_by_aging_synapse`
+   - มูลค่าสต็อกแยก aging → `stock_on_hand_synapse(group_by="aging")`
    - PO เกินกำหนดส่ง → `po_overdue_synapse`
    - STO เทียบปีก่อน → `sto_summary_yoy_synapse`
 2. **canned tool ไม่ครอบคลุม?** → ใช้ `inventory_query_synapse` (raw T-SQL)
@@ -219,7 +218,6 @@ Flow การเลือก tool:
 | `describe_table_inventory_synapse` | ดู schema เมื่อไม่แน่ใจชื่อคอลัมน์ |
 | `search_columns_inventory_synapse` | ค้นหาคอลัมน์ด้วย pattern |
 | `stock_in_transit_synapse` | สต็อกระหว่างทาง (in-transit) + blocked — auto-pin latest snapshot แยก dimension |
-| `stock_value_by_aging_synapse` | มูลค่าสต็อกแยก aging zone (qty + cost value + selling value) |
 | `po_overdue_synapse` | Open PO เกินกำหนดส่ง (overdue) — open qty + waiting-GR + PO value แยก vendor/branch/category |
 | `sto_summary_yoy_synapse` | **YoY** — STO curr vs prev (Apple-to-Apple) — **จำนวนชิ้นเป็นตัวเลขหลัก** · มูลค่าใส่เมื่อ user ถามมูลค่า |
 
@@ -295,7 +293,7 @@ Flow การเลือก tool:
 - ⚠️ **ห้ามข้ามฐานในบรรทัดเดียว** — สองฐานเป็นคนละเกณฑ์ ต้องแยกบรรทัดพร้อม label เสมอ
 
 **⚠️ tool ที่ให้มาเป็นฐาน "รวมทั้งหมด" — ไม่ใช่ default ของธุรกิจ:**
-`stock_on_hand_synapse` / `stock_value_by_aging_synapse` คืน `Stock_Total_*` เป็น [Stock QTY] → **ถ้า user ถาม "สต็อกคงเหลือ" ต้องดึงฐานคงเหลือด้วย `inventory_query_synapse`** (`Stock_Quantity` / `Stock_Amount` / `Stock_Amount_Standard`) **ห้ามนำเลขของ tool มาเรียกเป็น "สต็อกคงเหลือ" เฉย ๆ** (ฐานรวมจะสูงกว่าฐานคงเหลือ — ให้อ่านผลต่างจริงจาก tool)
+`stock_on_hand_synapse` คืน `Stock_Total_*` เป็น [Stock QTY] → **ถ้า user ถาม "สต็อกคงเหลือ" ต้องดึงฐานคงเหลือด้วย `inventory_query_synapse`** (`Stock_Quantity` / `Stock_Amount` / `Stock_Amount_Standard`) **ห้ามนำเลขของ tool มาเรียกเป็น "สต็อกคงเหลือ" เฉย ๆ** (ฐานรวมจะสูงกว่าฐานคงเหลือ — ให้อ่านผลต่างจริงจาก tool)
 > `stock_on_hand_yoy_synapse` เป็นข้อยกเว้น — คืน **ฐานคงเหลือ** (`Stock_Quantity` + `Stock_Amount_Standard`) อยู่แล้ว ⇒ ตรงกับ default
 > เหตุผลที่ไม่แก้ tool: ฐาน Total ยังมีประโยชน์ต่องานที่อิง Total และการแก้ต้อง deploy container app — จึงแก้ที่สกิลเท่านั้น (ตกลง 2026-09-23)
 
@@ -703,7 +701,7 @@ ORDER BY s.src_stock DESC, CASE WHEN q.c_same > 0 THEN 0 ELSE 1 END, (q.c_same +
 - **Stock QTY** — ฐานคงเหลือ `Stock_Quantity` (default) · ฐานรวมทั้งหมด `Stock_Total_Quantity`
 - **Cost Value** = มูลค่าต้นทุน (ใช้ประเมินเงินจมในสต็อก) — **MV = default** (`Stock_Amount` / `Stock_Total_Amount`) + **โชว์ STD คู่ทุกครั้ง** (`Stock_Amount_Standard` / `Stock_Total_Amount_Standard`) → ห้ามเรียกรวม ๆ ว่า "มูลค่าต้นทุน" ลอย ๆ · query shape + ตัวเลขล่าสุดที่ **§5.7 (ข)**
 - **Selling Value** = มูลค่าขายตามราคาป้าย (ใช้ประเมิน potential revenue) — ฐานรวมทั้งหมด `Stock_Total_Selling_Price` · ฐานคงเหลือต้อง**คำนวณ** `SUM(Selling_Price × Stock_Quantity)`
-- ⚠️ `stock_on_hand_synapse` / `stock_value_by_aging_synapse` คืน **ฐานรวมทั้งหมดเท่านั้น** (และไม่คืน available / on-order / in-transit) → งานที่ต้องการฐานคงเหลือ หรือ available ("พร้อมขาย") / on-order ("กำลังเข้า") / in-transit ต้อง query เองด้วย `inventory_query_synapse`
+- ⚠️ `stock_on_hand_synapse` คืน **ฐานรวมทั้งหมดเท่านั้น** (และไม่คืน available / on-order / in-transit) → งานที่ต้องการฐานคงเหลือ หรือ available ("พร้อมขาย") / on-order ("กำลังเข้า") / in-transit ต้อง query เองด้วย `inventory_query_synapse`
 
 ---
 
