@@ -41,6 +41,23 @@ uv sync
 
 Restart Claude Desktop หลังแก้ config
 
+### Remote MCP (Azure VM)
+
+ถ้า deploy server บน VM แล้ว expose ผ่าน auth proxy เดิม:
+
+```
+https://ca-toolbox-mcg-ai-prd.ambitiousplant-e78bb66f.southeastasia.azurecontainerapps.io/mcp/company_knowledge
+```
+
+Header (ใช้ key เดียวกับ MCP toolsets อื่น):
+
+```
+Authorization: Bearer <MCP_TOOLBOX_API_KEY>
+```
+
+หรือ `X-API-KEY: <MCP_TOOLBOX_API_KEY>` — ดู `container-apps/company-knowledge-mcp/DEPLOY.md`
+ใน repo `ai-gateway`
+
 ## Install plugin
 
 ติดตั้งผ่าน marketplace ของ repo นี้ (เหมือน plugin MCG อื่น) หรือคัดลอกโฟลเดอร์

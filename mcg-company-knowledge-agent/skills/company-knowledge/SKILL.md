@@ -83,3 +83,17 @@ CompanyKnowledge MCP server เท่านั้น
 3. ไม่มีข้อมูลส่วนบุคคล/ความลับหลุด
 4. ถ้าไม่พบ → ตอบ "ไม่พบข้อมูล" ไม่เดา
 5. คำตอบกระชับและ actionable
+
+## 7. Where the server lives
+
+- **Local (Claude Desktop, stdio)** — server key `CompanyKnowlage` in
+  `%APPDATA%\Claude\claude_desktop_config.json`, docs root on D:.
+- **Remote (Azure VM, Streamable HTTP)** — ใช้เมื่อเครื่องนี้ไม่มีไฟล์:
+  ```
+  https://ca-toolbox-mcg-ai-prd.ambitiousplant-e78bb66f.southeastasia.azurecontainerapps.io/mcp/company_knowledge
+  Authorization: Bearer <MCP_TOOLBOX_API_KEY>
+  ```
+  เอกสารชุดเดียวกับ local แต่ deploy ผ่าน container (read-only mount)
+
+ถ้า tool ไม่ปรากฏ ให้บอก user ว่า server ยังไม่เชื่อม และให้ตรวจว่า connector
+ชี้ URL/key ถูกต้อง หรือ restart app — ห้ามตอบแทนด้วยความรู้ทั่วไป
