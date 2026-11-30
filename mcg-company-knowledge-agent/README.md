@@ -1,7 +1,8 @@
 # MCG Company Knowledge Agent
 
 Claude Code / Claude Desktop plugin for answering questions from MC Group company
-documents (HR, policies, handbooks) through the **CompanyKnowledge MCP server**.
+documents and internal announcements (HR, policies, handbooks, All Staff 2026)
+through the **CompanyKnowledge MCP server**.
 
 > Plugin นี้เป็น “สมอง/กฎการตอบ” — ต้องมี CompanyKnowledge MCP server
 > ติดตั้งใน Claude Desktop ก่อน จึงจะอ่านไฟล์ได้
@@ -32,7 +33,7 @@ uv sync
         "D:\\GitHub\\ai-gateway\\container-apps\\company-knowledge-mcp\\server.py"
       ],
       "env": {
-        "COMPANY_DOCS_ROOT": "D:\\GitHub\\ai-gateway\\container-apps\\mcp-toolbox\\docs\\HR"
+        "COMPANY_DOCS_ROOT": "D:\\GitHub\\ai-gateway\\container-apps\\mcp-toolbox\\docs"
       }
     }
   }
@@ -41,7 +42,18 @@ uv sync
 
 Restart Claude Desktop หลังแก้ config
 
-### Remote MCP (Azure VM)
+### Corpus
+
+ณ 2026-11-30 server มี:
+
+- `all-staff/2026/` — ประกาศถึง All Staff (`staff@mcgroupnet.com`) ปี 2026
+  **141 ฉบับ** + PDF แนบ **75 ไฟล์**
+  - `INDEX.md` = สารบัญ (วันที่ / หมวด / หัวข้อ / path)
+  - หมวด: policy, it, hr, company, event, other
+- `hr-01.pdf` — ประกาศวันหยุดประจำปี พ.ศ. 2570 (PDF สแกน)
+- ไม่รวมประกาศวันเกิด/ไว้อาลัย/พนักงานใหม่/รายชื่อผู้รับทุน (ข้อมูลส่วนบุคคล)
+
+## Remote MCP (Azure VM)
 
 ถ้า deploy server บน VM แล้ว expose ผ่าน auth proxy เดิม:
 

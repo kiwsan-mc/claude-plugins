@@ -106,7 +106,7 @@
     },
     {
       "name": "mcg-company-knowledge-agent",
-      "description": "MC Group Company Knowledge Agent — ตอบคำถามจากเอกสารบริษัท (HR, นโยบาย, คู่มือพนักงาน, สวัสดิการ, วันลา, ระเบียบการทำงาน) ผ่าน CompanyKnowledge MCP server แบบ read-only พร้อมอ้างอิงชื่อไฟล์และหน้า. ใช้เมื่อ user ถามเรื่อง HR, นโยบายบริษัท, คู่มือพนักงาน, สวัสดิการ, วันลา, ระเบียบการทำงาน, หรือค้นหา/เปิดเอกสารบริษัท",
+      "description": "MC Group Company Knowledge Agent — ตอบคำถามจากเอกสารบริษัทและประกาศภายใน (HR, นโยบาย, คู่มือพนักงาน, สวัสดิการ, วันลา, ระเบียบการทำงาน, ประกาศบริษัท, แต่งตั้ง, กิจกรรม) ผ่าน CompanyKnowledge MCP server แบบ read-only พร้อมอ้างอิงแหล่ง. ใช้เมื่อ user ถามเรื่อง HR, นโยบายบริษัท, คู่มือพนักงาน, สวัสดิการ, วันลา, ระเบียบการทำงาน, ประกาศ/แต่งตั้ง, หรือค้นหา/เปิดเอกสารบริษัท",
       "author": {
         "name": "MC Group AI Platform",
         "email": "ai-platform@mcjeans.com"
