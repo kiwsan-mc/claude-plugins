@@ -84,7 +84,26 @@ CompanyKnowledge MCP server เท่านั้น
 4. ถ้าไม่พบ → ตอบ "ไม่พบข้อมูล" ไม่เดา
 5. คำตอบกระชับและ actionable
 
-## 7. Where the server lives
+## 7. Corpus (ณ 2026-11-30)
+
+- `all-staff/2026/` — ประกาศถึง **All Staff** (`staff@mcgroupnet.com`) ปี 2026
+  จำนวน 141 ฉบับ + ไฟล์แนบ PDF 75 ไฟล์
+  - `all-staff/2026/INDEX.md` = สารบัญทั้งหมด (วันที่ / หมวด / หัวข้อ / path)
+  - แต่ละโฟลเดอร์มี `message.md` (หัวข้อ + วันที่ + ผู้ส่ง + เนื้อความ) และไฟล์แนบ
+  - หมวด: policy, it, hr, company, event, other
+- `hr-01.pdf` — ประกาศวันหยุดประจำปี พ.ศ. 2570 (PDF สแกน)
+- ไม่มีประกาศวันเกิด/ไว้อาลัย/พนักงานใหม่/รายชื่อผู้รับทุน (ตัดออกเพราะเป็นข้อมูลส่วนบุคคล)
+
+การค้นหา:
+
+- คำถามนโยบาย/ระเบียบ → `search_documents` ด้วยคำว่า "นโยบาย", "ระเบียบ", "ประกาศ"
+  แล้วเปิด `message.md` ของผลลัพธ์
+- ถ้าคำตอบอยู่ในไฟล์แนบ PDF ที่เป็นสแกน → `get_document` จะบอก `scanned: true`
+  ให้ใช้ `get_page_image`
+- Citation: ใช้วันที่ + หัวข้อประกาศ (และชื่อไฟล์แนบถ้ามี) เช่น
+  "ประกาศ 12 พ.ย. 2569 เรื่อง AI Policy (MCG-AI-PC-2569-001)"
+
+## 8. Where the server lives
 
 - **Local (Claude Desktop, stdio)** — server key `CompanyKnowlage` in
   `%APPDATA%\Claude\claude_desktop_config.json`, docs root on D:.
