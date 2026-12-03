@@ -5,10 +5,10 @@ description: >
   "Profitability" "High Risk" "high discount" "low margin" "discount control"
   Analyze Discount% vs Margin% by Category/Product Type with Zone 🟢🟡🔴
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__discount_margin_by_category_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__discount_margin_by_category_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

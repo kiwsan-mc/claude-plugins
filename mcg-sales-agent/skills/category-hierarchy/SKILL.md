@@ -5,11 +5,11 @@ description: >
   "sub brand" "Denim" "Fashion" "assortment mix" "category ratio"
   Analyze MCL hierarchy drill-down, product group performance
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__mcl_hierarchy_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__mcl_hierarchy_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

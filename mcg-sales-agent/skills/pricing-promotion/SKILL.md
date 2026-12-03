@@ -6,10 +6,10 @@ description: >
   Analyze price point, markdown depth, promotion type performance
   ⚠️ "CLEARANCE" ที่นี่ = sales type/ราคา — ถ้าหมายถึงสินค้าค้างสต็อก → mcg-inventory-agent (stock-health)
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__pricing_sales_type_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__pricing_sales_type_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

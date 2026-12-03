@@ -38,9 +38,17 @@ LEAK_MEMBER_BODY = """ใช้ member_vs_nonmember tool ซึ่งใช้ m
 Member net_sales: 184,569,715.69 → 184,476,856.16 (ต่าง ~93K = ยอด MC Design Village)
 ต้องใช้ raw query เพื่อ filter B013 ออก"""
 
-# The Synapse migration replaces the Postgres source. These are the identifiers a
-# draft answer would leak after the migration, in the same places as before.
+# The Synapse migration replaces the Postgres source, and v6.1.0 renames the
+# plugin-local MCP server alias. These are the identifiers a draft answer would
+# leak after the migration, in the same places as before.
 LEAK_SYNAPSE_FOOTER = (
+    "📊 Data: ai.daily_sales_snapshot via mcg-sales-out-agent "
+    "| Period: 2026-07-01 ถึง 2026-10-04 | Last data: 2026-10-04"
+)
+
+# The pre-6.1.0 alias is still an internal server name. An answer that names it
+# is just as leaky as one that names the current alias.
+LEAK_LEGACY_ALIAS_FOOTER = (
     "📊 Data: ai.daily_sales_snapshot via synapse-sales "
     "| Period: 2026-07-01 ถึง 2026-10-04 | Last data: 2026-10-04"
 )
@@ -93,7 +101,9 @@ class TestCatchesRealLeaks(unittest.TestCase):
     def test_synapse_footer_object_and_server(self):
         caught = tokens(LEAK_SYNAPSE_FOOTER)
         self.assertIn("ai.daily_sales_snapshot", caught)
-        self.assertIn("synapse-sales", caught)
+        self.assertIn("mcg-sales-out-agent", caught)
+        # the pre-6.1.0 alias is still an internal identifier and must still fail
+        self.assertIn("synapse-sales", tokens(LEAK_LEGACY_ALIAS_FOOTER))
 
     def test_synapse_tool_names(self):
         caught = tokens(LEAK_SYNAPSE_TOOLS)
@@ -141,7 +151,7 @@ class TestRuleCoverage(unittest.TestCase):
             "schema prefix (rule 1)": "ai.dim_article",
             "sql function (rule 3)": "COUNT(DISTINCT x)",
             "identifier (rule 4)": "total_exc_vat_price",
-            "tool or mcp name (rule 5)": "synapse-sales",
+            "tool or mcp name (rule 5)": "mcg-sales-out-agent",
             "platform name (rule 6)": "ดึงจาก Synapse",
             "table or object name (rule 7)": "mcg_aiplatform_sales",
             "suffix (rule 2)": "max_member_date_synapse",

@@ -6,11 +6,11 @@ description: >
   Analyze size distribution, color preference, design trend
   ⚠️ ยอดขายแยก size/color — "จำนวนรุ่น" = รุ่น-สี ไม่ใช่ SKU · ถ้าหมายถึง "assortment"/โครงสร้างสินค้า/นับจำนวนเป็น SKU หรือรุ่น-สี → mcg-product-agent (assortment-summary)
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__color_trend_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__color_trend_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

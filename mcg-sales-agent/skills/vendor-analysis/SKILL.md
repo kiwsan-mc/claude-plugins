@@ -7,10 +7,10 @@ description: >
   ⚠️ ที่นี่ = ผลงาน/ต้นทุนของ vendor — ถ้าหมายถึง "GR"/"goods receipt"/การรับของเข้า → mcg-inventory-agent (po-intake)
   ที่นี่ไม่ตอบปริมาณรับเข้า (PO/GR/still-to-deliver) และถ้าถูกถาม "รับของเข้าเท่าไหร่" / "Sales In" → ตอบเป็นจำนวนชิ้น (qty) เป็นตัวเลขหลักเท่านั้น ห้ามยกมูลค่า (บาท / PO value / COGS) ขึ้นนำ — มูลค่าแสดงเมื่อผู้ใช้ถามเรื่องมูลค่าเอง
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__vendor_ranking_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_vendor_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__vendor_ranking_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_vendor_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

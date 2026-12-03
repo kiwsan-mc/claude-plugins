@@ -6,11 +6,11 @@ description: >
   "Top 5 branches" "Bottom 5 branches" "Runrate" "projection"
   Analyze Sales/Sqm by branch + province FY27 vs FY26
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_per_sqm_top_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_per_sqm_top_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

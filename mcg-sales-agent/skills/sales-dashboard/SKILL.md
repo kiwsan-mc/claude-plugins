@@ -9,12 +9,12 @@ description: >
   **ถ้าถาม "รับของเข้า" / "Sales In" / ปริมาณรับเข้า (GR) → ไม่ใช่ขอบเขตของ skill นี้ ให้ส่งต่อ mcg-inventory-agent (po-intake) — และ 🚫 ห้ามยกยอดขาย/มูลค่า (บาท) ของที่นี่มาตอบเป็นยอดรับเข้า**
   **ถ้าคำถามมี "member / สมาชิก" เป็นแกน (สัดส่วนสมาชิก · ยอดขายสมาชิก · Top N member · member รายสาขา) → ไม่ใช่ skill นี้ ให้ใช้ `member-analysis` (ระดับบริษัท/ช่องทาง/generation) หรือ `member-by-branch` (รายสาขา) — แถว KPI สมาชิกในตารางสูตรของไฟล์นี้เป็นตัวเลขประกอบของภาพรวมเท่านั้น 🚫 ไม่ใช่เหตุให้โหลด skill นี้เพื่อตอบคำถาม member (เคสจริง 2026-10-05: โหลด sales-dashboard มาตอบคำถาม "Top 10 % Member Sales Contribution")**
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dashboard_kpi_overall_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dashboard_by_channel_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_summary_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_channel_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dashboard_kpi_overall_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dashboard_by_channel_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_channel_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
