@@ -5,12 +5,12 @@ description: >
   "regional ratio" "Heatmap" "Heat map" "province" Sales by region. Analyze Regional x Channel
   with Stock Allocation recommendations
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__regional_sales_yoy_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_summary_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_channel_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__regional_sales_yoy_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_channel_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

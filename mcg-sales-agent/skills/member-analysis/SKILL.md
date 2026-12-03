@@ -7,8 +7,8 @@ description: >
   ⚠️ = member vs non-member ratio ระดับทั้งบริษัท/ทุกสาขา (มี YoY) — ถ้าต้องการ member รายตัว/RFM/tier/top member → mcg-crm-agent
   ⚠️ ถ้าต้องการจัดอันดับ **รายสาขา** หรือตารางสาขาที่มีสมาชิก+ใบเสร็จ → `member-by-branch` (ที่นี่ไม่มีตารางรายสาขา)
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**

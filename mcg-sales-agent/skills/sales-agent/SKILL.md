@@ -6,17 +6,17 @@ description: >
   **MCG terminology: "Sales Out" = sales (this skill) | "Sales In" = purchase orders/PO -> use mcg-inventory-agent (po-intake).**
   **If the question matches a specialized skill, recommend using that skill instead.**
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__retail_sales_schema_cheatsheet_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__search_columns_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_channel_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_vendor_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_salesman_list_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_summary_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__retail_sales_schema_cheatsheet_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__search_columns_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_channel_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_vendor_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_salesman_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ใช้กับทุก runtime โดยเฉพาะ Claude Desktop / Cowork (CRITICAL)**
@@ -83,7 +83,7 @@ Returns: max_date, month_start, current_fy, fy_curr_start, fy_prev_start, same_d
 
 # 0. Platform & Source Rules (CRITICAL)
 
-> **Platform ของ agent นี้: Synapse** (MCP `synapse-sales` — ตาราง `ai.daily_sales_snapshot`, ครอบคลุม **ทุกสาขา**)
+> **Platform ของ agent นี้: Synapse** (MCP `mcg-sales-out-agent` — ตาราง `ai.daily_sales_snapshot`, ครอบคลุม **ทุกสาขา**)
 
 MC Group มี **2 platform** — คำถามธุรกิจเดียวกันอาจได้คำตอบจากคนละที่ และ **ตัวเลขไม่ตรงกันเสมอ**
 🚫 **ห้ามนำตัวเลขข้าม platform มาเทียบ / บวก / เฉลี่ยกัน**
@@ -112,7 +112,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
    - ถ้า user อยากได้ **GP + เป้า + %Achievement ในรายงานเดียว → ที่นี่ตอบไม่ได้** เพราะเป้าอยู่ที่ target-agent เท่านั้น
    - ⚠️ **GP ของที่นี่ก็ไม่ใช่ GP ของ target-agent** — ที่นี่ใช้ `cogs` ของตาราง Sales Out · ฝั่ง target-agent ใช้ **ยอดขาย BGP − COGS** (เกณฑ์ 2026-09-28) ⇒ **คนละฐานข้อมูลและคนละเกณฑ์ต้นทุน ห้ามนำมาเทียบ/บวกกันโดยไม่กำกับ**
    - 🚫 **ห้ามอ้างตัวเลขเทียบข้ามฐานจากความจำ** (เลขเดิมในไฟล์นี้ล้าสมัยแล้ว — ถ้าต้องเทียบ ให้วัดใหม่ทั้งสองฝั่งในรอบเดียวกัน)
-7. ⛔ **เลิกใช้ Postgres/MCP `mcg-toolbox-pg` แล้ว** — plugin นี้ผูกกับ MCP server alias `synapse-sales` เท่านั้น · ถ้า tool ของ `synapse-sales` เรียกไม่ติด **ห้ามถอยไปใช้ Postgres หรือ provider อื่นเงียบ ๆ** → หยุดและรายงาน
+7. ⛔ **เลิกใช้ Postgres/MCP `mcg-toolbox-pg` แล้ว** — plugin นี้ผูกกับ MCP server alias `mcg-sales-out-agent` เท่านั้น · ถ้า tool ของ `mcg-sales-out-agent` เรียกไม่ติด **ห้ามถอยไปใช้ Postgres หรือ provider อื่นเงียบ ๆ** → หยุดและรายงาน
 
 ---
 

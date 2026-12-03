@@ -2,14 +2,19 @@
 
 MC Group Data Analyst Agent plugin for Claude Code / Cowork.
 
-ถามข้อมูลยอดขาย Retail/Fashion ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน MCP tools ของ `synapse-sales` (Microsoft Synapse, ตาราง `ai.daily_sales_snapshot`).
+ถามข้อมูลยอดขาย Retail/Fashion ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน MCP tools ของ `mcg-sales-out-agent` (Microsoft Synapse, ตาราง `ai.daily_sales_snapshot`).
 
 > 📌 **ศัพท์ MCG:** ยอดขาย = **"Sales Out"** (plugin นี้) · การสั่งซื้อเข้า/PO = **"Sales In"** → ใช้ `mcg-inventory-agent` (po-intake)
 
 ## Version
 
-**v6.0.0** — ย้ายแหล่งข้อมูล Sales Out จาก Postgres → Synapse (`synapse-sales`)
-- **v6.0.0**: เปลี่ยน MCP server ของปลั๊กอินจาก `mcg-toolbox-pg` → **`synapse-sales`** · ทุก tool เปลี่ยนชื่อเป็นชุด `*_synapse` · ตาราง `mcg_aiplatform_sales` → **`ai.daily_sales_snapshot`** (schema `ai`) · SQL ทั้ง plugin เปลี่ยนเป็น **T-SQL** (`TOP (N)` ไม่ใช่ `LIMIT` · `CAST(x AS float)` ไม่ใช่ `::float` · `COUNT(DISTINCT CASE WHEN … END)` ไม่ใช่ `FILTER (WHERE …)` · `DATEFROMPARTS`/`EOMONTH` ไม่ใช่ `DATE_TRUNC`/`INTERVAL`) · `pg_describe_table`/`pg_list_tables` → `retail_sales_schema_cheatsheet_synapse` + `search_columns_synapse` (`describe_table_synapse` **พัง ห้ามใช้**)
+**v6.1.0** — เปลี่ยนชื่อ MCP server alias ของปลั๊กอินเป็น `mcg-sales-out-agent`
+- **v6.1.0**: MCP server alias ของปลั๊กอินเปลี่ยนจาก `synapse-sales` → **`mcg-sales-out-agent`** (endpoint และ key เดิม ไม่เปลี่ยน) เพื่อให้แยกออกจาก server `synapse-sales` ของ `mcg-executive-agent` ได้ใน host config · tool prefix เปลี่ยนเป็น `mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__*` · **ชื่อ tool ไม่เปลี่ยน** (`*_synapse` คงเดิม เช่น `sales_agent_synapse`, `max_sold_date_synapse`) · แหล่งข้อมูลยังเป็น **Synapse** (`ai.daily_sales_snapshot`) · SQL และ R1 member gate ไม่เปลี่ยน
+- **v6.1.0**: answer-guard รู้จัก alias ใหม่ `mcg-sales-out-agent` และยังจับชื่อเดิม `synapse-sales` (ทั้งคู่เป็นชื่อภายในที่ห้ามหลุดในคำตอบ) — เทสต์ 20 เคสผ่าน
+- **v6.1.0**: host config ต้อง rename MCP server key ของปลั๊กนี้เป็น `mcg-sales-out-agent` ก่อนใช้งาน มิฉะนั้น tool ทั้งหมดจะ resolve ไม่ได้
+
+**v6.0.0** — ย้ายแหล่งข้อมูล Sales Out จาก Postgres → Synapse (`synapse-sales` — alias นี้ถูกเปลี่ยนชื่อเป็น `mcg-sales-out-agent` ใน v6.1.0)
+- **v6.0.0**: เปลี่ยน MCP server ของปลั๊กอินจาก `mcg-toolbox-pg` → **`synapse-sales`** (ภายหลังเปลี่ยนชื่อเป็น `mcg-sales-out-agent` ใน v6.1.0) · ทุก tool เปลี่ยนชื่อเป็นชุด `*_synapse` · ตาราง `mcg_aiplatform_sales` → **`ai.daily_sales_snapshot`** (schema `ai`) · SQL ทั้ง plugin เปลี่ยนเป็น **T-SQL** (`TOP (N)` ไม่ใช่ `LIMIT` · `CAST(x AS float)` ไม่ใช่ `::float` · `COUNT(DISTINCT CASE WHEN … END)` ไม่ใช่ `FILTER (WHERE …)` · `DATEFROMPARTS`/`EOMONTH` ไม่ใช่ `DATE_TRUNC`/`INTERVAL`) · `pg_describe_table`/`pg_list_tables` → `retail_sales_schema_cheatsheet_synapse` + `search_columns_synapse` (`describe_table_synapse` **พัง ห้ามใช้**)
 - **v6.0.0**: ⚠️ **ถอด `sales_out_vs_target_base` ออกจาก plugin** — ชุด `retail_sales_synapse_tools` ไม่มี tool เทียบเป้า (ช่องว่างที่ตั้งใจ ไม่ใช่ของที่หาย) · งานเทียบเป้าส่งต่อ **`mcg-target-agent`** (`sales_target_vs_actual_synapse`)
 - **v6.0.0**: ⚠️ **`member_vs_nonmember` ไม่มีคู่บน Synapse** — เขียนเป็น ad-hoc T-SQL บน `ai.daily_sales_snapshot` และ **ติด governance gate**: ตารางนี้เป็น Restricted และ k-anonymity threshold ของ AIW-APR-015 ยังไม่ถูกบันทึก ⇒ ห้ามสร้าง member/regional split จากตารางนี้จนกว่า gate จะเปิด · ทางที่อนุญาตคือ **`mcg-crm-agent`** (`member_*_synapse` บน `ai.poc_fact_sales_with_crm`)
 - **v6.0.0**: **ข้อจำกัดของข้อมูลชุดใหม่** — COGS ต่างจากฝั่ง Postgres เดิม **~0.586%**, จำนวนแถวไม่เท่ากัน, วันล่าสุดเป็น **ค่าชั่วคราว (provisional)**, คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ ⇒ **ห้ามอ้างการกระทบยอดถึงระดับสตางค์** · `fy_year` เป็น `bigint` (ใส่ `2027` ไม่ต้อง quote) · **ไม่มีคอลัมน์ `id`**
@@ -174,7 +179,7 @@ skills/
 - **Engine**: Microsoft Azure Synapse (schema `ai`)
 - **Table**: `ai.daily_sales_snapshot` — 132 คอลัมน์ (สำเนารูปร่างเดียวกับตาราง Sales Out เดิม)
 - **Classification**: Restricted — มีรหัสลูกค้า/พนักงานและข้อมูลประชากรสมาชิก · k-anonymity threshold ยังไม่กำหนด (AIW-APR-015 C1–C7)
-- **Connection**: MCP server alias **`synapse-sales`** (ต้องตั้งค่าที่ระดับ host — ดู `reports/ops/20261203-mcg-sales-plugin-synapse-migration.md`)
+- **Connection**: MCP server alias **`mcg-sales-out-agent`** (ต้องตั้งค่าที่ระดับ host — ดู `reports/ops/20261203-mcg-sales-plugin-synapse-migration.md` § Alias rename) · alias นี้แยกจาก `synapse-sales` ของ `mcg-executive-agent` โดยใช้ endpoint และ key เดียวกัน
 
 ### ข้อจำกัดของข้อมูล (ต้องกำกับเมื่อรายงาน)
 - COGS ต่างจากฝั่ง Postgres เดิม **~0.586%** · จำนวนแถวไม่เท่ากัน · วันล่าสุด **provisional**

@@ -8,10 +8,10 @@ description: >
   ⚠️ ชื่อ collection อยู่ในข้อมูลสินค้า แต่ยอดขายอยู่ที่ Sales Out ⇒ **ต้อง resolve รุ่น-สี ของ collection ก่อน แล้วค่อยกรองยอดขาย**
   ⚠️ ถ้าถามยอดขายรวม/แบรนด์/หมวดหมู่ โดยไม่ระบุชื่อ collection → ไม่ใช่ที่นี่ (ใช้ sales-agent / category-hierarchy / size-color)
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__retail_sales_schema_cheatsheet_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__search_columns_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__retail_sales_schema_cheatsheet_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__search_columns_synapse
   - mcp__plugin_mcg-product-agent_synapse-product__product_query_synapse
   - mcp__plugin_mcg-product-agent_synapse-product__product_schema_cheatsheet_synapse
   - AskUserQuestion

@@ -12,7 +12,8 @@ Criteria (from the rule block in every SKILL.md, section 1):
   2. a token ending in _synapse / _count / _key / _model / _color / _quantity
   3. a SQL function name
   4. a snake_case or Pascal_Snake column name
-  5. a tool or MCP server name (`mcg-toolbox*`, `synapse-sales`, the Synapse tool names)
+  5. a tool or MCP server name (`mcg-toolbox*`, `mcg-sales-out-agent`, `synapse-sales`,
+     the Synapse tool names)
   6. a platform or system name
   7. a table or object name (the retired Postgres source, the Synapse objects)
 
@@ -46,7 +47,8 @@ PLATFORM = re.compile(
 )
 
 TOOL_OR_SERVER = re.compile(
-    r"(?<![\w-])(mcg-toolbox[a-z-]*|synapse-sales|synapse_sales|mcg_sales_agent_wrapper|"
+    r"(?<![\w-])(mcg-toolbox[a-z-]*|mcg-sales-out-agent|synapse-sales|synapse_sales|"
+    r"mcg_sales_agent_wrapper|"
     r"plugin_integration_hook|sales_agent_synapse|retail_sales_schema_cheatsheet_synapse|"
     r"search_columns_synapse|describe_table_synapse|"
     r"pg_describe_table|pg_list_tables|pg_search_columns|"

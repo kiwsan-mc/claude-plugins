@@ -7,11 +7,11 @@ description: >
   ⚠️ = member + ticket ระดับ **สาขา/ร้าน** (ทุกสาขา, มี YoY) — ถ้าต้องการ member vs non-member ระดับบริษัท/ช่องทาง → `member-analysis` · ถ้าต้องการ member รายตัว/RFM/tier/discount → `mcg-crm-agent`
   ⚠️ ถ้าถามยอดขายอย่างเดียวไม่แยก member → `sales-dashboard` · ถ้าถาม cluster/ขนาดร้าน → `store-operations`
 tools:
-  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__retail_sales_schema_cheatsheet_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__search_columns_synapse
-  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__retail_sales_schema_cheatsheet_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__search_columns_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
