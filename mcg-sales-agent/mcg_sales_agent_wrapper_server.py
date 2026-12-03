@@ -349,7 +349,7 @@ if __name__ == "__main__":
     # Example 2: Detect skills
     query1 = """
     SELECT TOP 10 category, product, SUM(total_exc_vat_price) as sales
-    FROM [dbo].[mcg_aiplatform_sales]
+    FROM ai.daily_sales_snapshot
     GROUP BY category, product
     ORDER BY SUM(total_exc_vat_price) DESC
     """

@@ -2,11 +2,19 @@
 
 MC Group Data Analyst Agent plugin for Claude Code / Cowork.
 
-ถามข้อมูลยอดขาย Retail/Fashion ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน MCP tools ที่เชื่อมต่อ PostgreSQL (pgvector).
+ถามข้อมูลยอดขาย Retail/Fashion ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน MCP tools ของ `synapse-sales` (Microsoft Synapse, ตาราง `ai.daily_sales_snapshot`).
 
 > 📌 **ศัพท์ MCG:** ยอดขาย = **"Sales Out"** (plugin นี้) · การสั่งซื้อเข้า/PO = **"Sales In"** → ใช้ `mcg-inventory-agent` (po-intake)
 
 ## Version
+
+**v6.0.0** — ย้ายแหล่งข้อมูล Sales Out จาก Postgres → Synapse (`synapse-sales`)
+- **v6.0.0**: เปลี่ยน MCP server ของปลั๊กอินจาก `mcg-toolbox-pg` → **`synapse-sales`** · ทุก tool เปลี่ยนชื่อเป็นชุด `*_synapse` · ตาราง `mcg_aiplatform_sales` → **`ai.daily_sales_snapshot`** (schema `ai`) · SQL ทั้ง plugin เปลี่ยนเป็น **T-SQL** (`TOP (N)` ไม่ใช่ `LIMIT` · `CAST(x AS float)` ไม่ใช่ `::float` · `COUNT(DISTINCT CASE WHEN … END)` ไม่ใช่ `FILTER (WHERE …)` · `DATEFROMPARTS`/`EOMONTH` ไม่ใช่ `DATE_TRUNC`/`INTERVAL`) · `pg_describe_table`/`pg_list_tables` → `retail_sales_schema_cheatsheet_synapse` + `search_columns_synapse` (`describe_table_synapse` **พัง ห้ามใช้**)
+- **v6.0.0**: ⚠️ **ถอด `sales_out_vs_target_base` ออกจาก plugin** — ชุด `retail_sales_synapse_tools` ไม่มี tool เทียบเป้า (ช่องว่างที่ตั้งใจ ไม่ใช่ของที่หาย) · งานเทียบเป้าส่งต่อ **`mcg-target-agent`** (`sales_target_vs_actual_synapse`)
+- **v6.0.0**: ⚠️ **`member_vs_nonmember` ไม่มีคู่บน Synapse** — เขียนเป็น ad-hoc T-SQL บน `ai.daily_sales_snapshot` และ **ติด governance gate**: ตารางนี้เป็น Restricted และ k-anonymity threshold ของ AIW-APR-015 ยังไม่ถูกบันทึก ⇒ ห้ามสร้าง member/regional split จากตารางนี้จนกว่า gate จะเปิด · ทางที่อนุญาตคือ **`mcg-crm-agent`** (`member_*_synapse` บน `ai.poc_fact_sales_with_crm`)
+- **v6.0.0**: **ข้อจำกัดของข้อมูลชุดใหม่** — COGS ต่างจากฝั่ง Postgres เดิม **~0.586%**, จำนวนแถวไม่เท่ากัน, วันล่าสุดเป็น **ค่าชั่วคราว (provisional)**, คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ ⇒ **ห้ามอ้างการกระทบยอดถึงระดับสตางค์** · `fy_year` เป็น `bigint` (ใส่ `2027` ไม่ต้อง quote) · **ไม่มีคอลัมน์ `id`**
+- **v6.0.0**: canned tool ของ Synapse ส่วนใหญ่ (dashboard, regional, top_salesmen, ecom, geo, store_cluster) อ่านจาก `ai.fact_sales_and_stock_daily` ซึ่ง **ไม่มีคีย์ใบเสร็จ** ⇒ **ไม่มี Ticket/ATV** · KPI เหล่านั้นต้องยิง ad-hoc ผ่าน `sales_agent_synapse` บนตาราง Sales Out
+- **v6.0.0**: answer-guard เพิ่มกฎที่ 7 (ชื่อตาราง/object) และรู้จัก `synapse-sales` / tool ชุด `*_synapse` — เทสต์ 20 เคสผ่าน
 
 **v5.24.1** — answer-guard รู้จัก tool CRM ใหม่
 - **v5.24.1**: เพิ่ม `member_lifecycle_synapse` / `member_basket_synapse` / `member_promotion_synapse` ในรายการ tool ที่ห้ามหลุดในคำตอบ (ถึงแม้กฎ suffix `_synapse` จะจับอยู่แล้ว)
@@ -64,10 +72,10 @@ MC Group Data Analyst Agent plugin for Claude Code / Cowork.
 **v5.19.21** — เลิก hardcode ช่วงปี FY ในตัวอย่าง SQL
 - **v5.19.21**: กวาดทั้งชุดหาค่าที่ "ผูกตาย" ตามบทเรียนจากเคสภูมิภาค: พบตัวอย่าง SQL ที่ hardcode ช่วงปี FY (`'2026-07-01' AND '2026-07-27'`) 8 จุดใน `sales-agent` (6) + `artifact-creator` (2) ซึ่ง **ขัดกับกฎของไฟล์เอง** (ห้าม hardcode ปี) ⇒ เปลี่ยนเป็น placeholder `<fy_curr_start>` / `<max_date>` / `<fy_prev_start>` / `<same_day_prev>` ⇒ ถ้า agent คัดลอกไปใช้ จะดึงจาก anchor เสมอ ไม่ค้างปีเก่า
 - **v5.19.20**: เพิ่มกฎ **ห้าม hardcode ค่าภูมิภาค** (ค่ามัน dynamic): ให้ดึงค่าจริงจากระบบก่อนจัดกลุ่ม/รายงาน · ถ้าชื่อที่ผู้ใช้ถามไม่มีในผลลัพธ์ ให้ **เตือนว่าป้ายชื่อถูกจัดกลุ่มใหม่** ไม่ใช่ตอบ 0 · 🚫 ห้ามสรุป "ยอดตก" จากชื่อที่จับคู่ไม่ตรง (ชื่อเปลี่ยน ≠ ยอดหาย) · แนบหลักฐานประกอบแบบระบุวันที่ (2026-09-30): ชุดภูมิภาคเป็นชื่อรวมกลุ่ม กลุ่ม Mobile มี 1–2 สาขา/ภูมิภาค จึงไม่ใช่สาเหตุของยอดตกก้อนใหญ่
-- **v5.19.19**: ปิดเคส "ยอดหาย 2.9M" ตามที่ธุรกิจสั่ง: กำหนด **แหล่งมาตรฐานของยอดขาย = "Sales Out" จาก mcg-sales** ในกฎของทุกสกิล (38 ไฟล์) — ถ้าใช้หลายแหล่งต้องเรียกชื่อเป็นภาษาธุรกิจ ("Sales Out (mcg-sales)" · "ยอดขายบริษัท (invoice)") และ **ห้ามพิมพ์ชื่อตาราง/ระบบในคำตอบหรือ footer** (เคสจริง: footer หลุด `mcg_aiplatform_sales` และคำตอบสลับระหว่างฝั่ง invoice 294.02M กับ Sales Out 296.94M) · `target-achievement` เพิ่มกฎ: ยอดขายจริงสำหรับเทียบเป้าใช้ Sales Out + กฎ VAT (เป้า incl VAT vs Sales Out excl VAT ต้องกำกับฐาน) + ห้ามสลับแหล่งกลางคำตอบ + ทุกตารางใช้ช่วงวันที่เดียวกับ Headline
+- **v5.19.19**: ปิดเคส "ยอดหาย 2.9M" ตามที่ธุรกิจสั่ง: กำหนด **แหล่งมาตรฐานของยอดขาย = "Sales Out" จาก mcg-sales** ในกฎของทุกสกิล (38 ไฟล์) — ถ้าใช้หลายแหล่งต้องเรียกชื่อเป็นภาษาธุรกิจ ("Sales Out (mcg-sales)" · "ยอดขายบริษัท (invoice)") และ **ห้ามพิมพ์ชื่อตาราง/ระบบในคำตอบหรือ footer** (เคสจริง: footer หลุด `ai.daily_sales_snapshot` และคำตอบสลับระหว่างฝั่ง invoice 294.02M กับ Sales Out 296.94M) · `target-achievement` เพิ่มกฎ: ยอดขายจริงสำหรับเทียบเป้าใช้ Sales Out + กฎ VAT (เป้า incl VAT vs Sales Out excl VAT ต้องกำกับฐาน) + ห้ามสลับแหล่งกลางคำตอบ + ทุกตารางใช้ช่วงวันที่เดียวกับ Headline
 - **v5.19.18**: ใช้ข้อเสนอ P6: เพิ่ม **trigger eval ให้ครบ 38/38 สกิล** (เดิมมีแค่ 5 ของ inventory) — รวม **655 เคส** (positive 427 · negative 228) · ตรวจแล้ว: JSON ถูกต้องทุกไฟล์ · ไม่มีคำถามซ้ำในไฟล์ · **ไม่มีวลีใดเป็น positive ของมากกว่า 1 สกิล** (ข้อกำหนดสำคัญของการทดสอบ routing) · วลี negatives อ้างสกิลพี่น้อง/ข้ามโดเมนตามจริง · ไม่มีชื่อคอลัมน์/ตาราง/SQL/ตัวเลขสมมติในคำถาม
 - **v5.19.17**: ใช้ข้อเสนอ P1: ย่อบล็อกกฎใน **27 สกิลลูก** จาก ~21 บรรทัด (8 KB) → 5 บรรทัด (~1.4 KB) โดย **คงกฎที่ใช้งานจริงครบทุกข้อ** (ห้ามเดา · ห้ามเปิดไส้ใน + เกณฑ์จับคำ + footer · หน่วย/ถามกลับ/ค่าจริง · กระทบยอด + ตัวอย่างห้ามใช้ตอบ) แล้วชี้ไปที่ "§1 ของ skill แม่" ซึ่ง include อยู่แล้ว ⇒ ไฟล์แม่ 6 ไฟล์และไฟล์ที่ไม่มี include (5 ไฟล์ office/software) ยังพกฉบับเต็มไว้
-- **v5.19.16**: แก้ตามผลรีวิวความซ้ำ: (1) **ฐานสต็อก** — `business-overview` สอนให้ใช้ Stock_Total_* และห้าม Stock_Quantity ซึ่ง **ตรงข้ามกับกฎธุรกิจ** (คงเหลือ = Stock_Quantity) ⇒ แก้ให้ตรง inventory-agent (2) **footer 3 จุดยังพิมพ์ชื่อตาราง** `mcg_aiplatform_sales` (ขัดกฎห้ามเปิดไส้ใน) ⇒ เปลี่ยนเป็น "Sales Out (Postgres)" (3) **schema ปลดระวาง** `gold`/`silver` ในตารางแหล่งข้อมูล ⇒ `ai` (4) บล็อกกฎของ `sales-agent` ถูกตัดขาดกลาง (มีบรรทัดลอยแทรก) ⇒ ต่อกลับเป็นบล็อกเดียว (5) `generate-srs` เพิ่ม `AskUserQuestion` ใน allowed-tools (เดิมกฎสั่งให้เรียกแต่ tool ไม่อยู่ใน allowlist) (6) ตัวอย่าง "หน่วยผิด" ในบล็อกทุกไฟล์ใช้เลขจริง 126,395/31,418 ⇒ เปลี่ยนเป็นเลขสมมติ (7) เติมสถานะล่าสุดของตารางรายวันใน business-overview
+- **v5.19.16**: แก้ตามผลรีวิวความซ้ำ: (1) **ฐานสต็อก** — `business-overview` สอนให้ใช้ Stock_Total_* และห้าม Stock_Quantity ซึ่ง **ตรงข้ามกับกฎธุรกิจ** (คงเหลือ = Stock_Quantity) ⇒ แก้ให้ตรง inventory-agent (2) **footer 3 จุดยังพิมพ์ชื่อตาราง** `ai.daily_sales_snapshot` (ขัดกฎห้ามเปิดไส้ใน) ⇒ เปลี่ยนเป็น "Sales Out (Postgres)" (3) **schema ปลดระวาง** `gold`/`silver` ในตารางแหล่งข้อมูล ⇒ `ai` (4) บล็อกกฎของ `sales-agent` ถูกตัดขาดกลาง (มีบรรทัดลอยแทรก) ⇒ ต่อกลับเป็นบล็อกเดียว (5) `generate-srs` เพิ่ม `AskUserQuestion` ใน allowed-tools (เดิมกฎสั่งให้เรียกแต่ tool ไม่อยู่ใน allowlist) (6) ตัวอย่าง "หน่วยผิด" ในบล็อกทุกไฟล์ใช้เลขจริง 126,395/31,418 ⇒ เปลี่ยนเป็นเลขสมมติ (7) เติมสถานะล่าสุดของตารางรายวันใน business-overview
 - **v5.19.15**: ตามผลรีวิว: (1) คำเตือนเทียบ GP ข้ามฐาน (sales-agent) อ้างคอลัมน์เก่า `Moving_Cost_Amount` และตัวเลขที่ล้าสมัย ⇒ เปลี่ยนเป็นเกณฑ์ 2026-09-28 และห้ามอ้างเลขเทียบข้ามฐานจากความจำ (2) `channel-regional` เลิก hardcode ปี (`2026-07-01`/`2025-07-01`) → ใช้ `{{fy_curr_start}}`/`{{fy_prev_start}}` + แก้ alias ที่ติดป้าย FY ผิด off-by-one
 - **v5.19.14**: เพิ่ม tool `sales_out_vs_target_base` — ยอด Sales Out (excl VAT) + ค่าแปลง ×1.07 สำหรับเทียบกับเป้า ทั้งแบบทั้งบริษัทและ OFFLINE · skill แม่ระบุกฎ: เป้าเป็นยอดรวม VAT ⇒ ใช้ค่า `*_comparable_incl_vat` และต้องกำกับว่าแปลง 1.07 · ห้าม join ข้าม platform
 - **v5.19.13**: เพิ่ม 2 กฎจากเคสจริงรอบล่าสุด: (1) 🚫 **ห้ามวงเล็บชื่อทางเทคนิคต่อท้ายคำธุรกิจ** — รูปแบบที่หลุดซ้ำ ๆ คือ "รุ่น-สี (ชื่อคอลัมน์)" / "Product Master (ชื่อตาราง)" ⇒ ห้ามวงเล็บคำที่ขึ้นต้น `ai.` หรือ snake_case ต่อท้ายคำธุรกิจ (2) 🧮 **กระทบยอดก่อนส่ง** — ผลรวมของแถวในตารางต้องเท่ากับยอดรวมที่เขียน ถ้าไม่ตรงให้หาสาเหตุ/ระบุขอบเขต/แก้ตัวเลข และห้ามสร้างกลุ่ม "อื่น ๆ" ที่ยอดเกินส่วนที่เหลือ (เคสจริง: ตารางรายแบรนด์บวกได้ 27,141 แต่ยอดที่เขียน 26,541)
@@ -143,20 +151,36 @@ skills/
 
 แต่ละ skill ย่อย include กฎหลักผ่าน `#[[file:...]]` — ไม่ซ้ำซ้อน แก้ที่เดียวมีผลทุก role.
 
-## MCP Tools (PostgreSQL)
+## MCP Tools (Synapse — toolset `retail_sales_synapse_tools`)
 
 | Tool | Description |
 |------|-------------|
-| `sales_agent` | Execute PostgreSQL SELECT queries |
-| `pg_describe_table` | Get table schema |
-| `pg_list_tables` | List approved tables |
+| `sales_agent_synapse` | Execute read-only T-SQL SELECT บน 4 object: `ai.daily_sales_snapshot`, `ai.fact_sales_and_stock_daily`, `ai.dim_article`, `ai.dim_branch` (สูงสุด 1,000 แถว) |
+| `retail_sales_schema_cheatsheet_synapse` | รายชื่อคอลัมน์ + ชนิดข้อมูลของทั้ง 4 object (เรียกครั้งเดียวต่อ conversation) |
+| `search_columns_synapse` | ค้นชื่อคอลัมน์ (`schema='ai'`, `pattern='%...%'`) |
+| `max_sold_date_synapse` | anchor วันที่ (max_date, month_start, fy_curr_start, fy_prev_start, same_day_prev) |
+| `dashboard_kpi_overall_synapse` / `dashboard_by_channel_synapse` | KPI ภาพรวม / แยกช่องทาง (ไม่มี Ticket/ATV) |
+| `discount_margin_by_category_synapse` · `pricing_sales_type_synapse` · `vendor_ranking_synapse` | Discount/Margin, sales type, vendor |
+| `regional_sales_yoy_synapse` · `subchannel_breakdown_synapse` · `ecom_platform_breakdown_synapse` | ภูมิภาค, sub-channel, platform ออนไลน์ |
+| `top_products_synapse` · `top_salesmen_synapse` · `mcl_hierarchy_synapse` · `color_trend_synapse` | จัดอันดับสินค้า/พนักงาน/hierarchy/สี |
+| `sales_per_sqm_top_synapse` · `store_cluster_comparison_synapse` · `geo_district_top_synapse` | SQM, cluster, district |
+| `dim_branch_list_synapse` · `dim_branch_summary_synapse` · `dim_product_list_synapse` · `dim_product_summary_synapse` · `dim_channel_list_synapse` · `dim_vendor_list_synapse` · `dim_salesman_list_synapse` | master/dimension |
+
+- 🚫 **`describe_table_synapse` อย่าใช้** — statement ของมันพังเองและคืนค่าว่าง (A08 report 12, F-01)
+- 🚫 ไม่มี tool เทียบเป้าในชุดนี้ → `mcg-target-agent`
 
 ## Database
 
-- **Engine**: PostgreSQL 16 (Azure Flexible Server)
-- **Table**: `mcg_aiplatform_sales` (~13M rows, 20GB)
-- **Features**: pgvector extension enabled
-- **Connection**: Via MCP Toolbox v1.8.0
+- **Engine**: Microsoft Azure Synapse (schema `ai`)
+- **Table**: `ai.daily_sales_snapshot` — 132 คอลัมน์ (สำเนารูปร่างเดียวกับตาราง Sales Out เดิม)
+- **Classification**: Restricted — มีรหัสลูกค้า/พนักงานและข้อมูลประชากรสมาชิก · k-anonymity threshold ยังไม่กำหนด (AIW-APR-015 C1–C7)
+- **Connection**: MCP server alias **`synapse-sales`** (ต้องตั้งค่าที่ระดับ host — ดู `reports/ops/20261203-mcg-sales-plugin-synapse-migration.md`)
+
+### ข้อจำกัดของข้อมูล (ต้องกำกับเมื่อรายงาน)
+- COGS ต่างจากฝั่ง Postgres เดิม **~0.586%** · จำนวนแถวไม่เท่ากัน · วันล่าสุด **provisional**
+- คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ ⇒ **ห้ามอ้างการกระทบยอดถึงระดับสตางค์**
+- **ไม่มีคอลัมน์ `id`** · `fy_year` เป็น `bigint`
+- ตัวเลข **ไม่ใช่** ตัวเลขของ `ai.fact_sales_and_stock_daily` (คนละ object — ห้าม join/บวกกัน)
 
 ## Usage
 

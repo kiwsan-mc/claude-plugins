@@ -6,11 +6,9 @@ description: >
   Compare Member vs Non-Member by Channel, Group, Generation
   ⚠️ = member vs non-member ratio ระดับทั้งบริษัท/ทุกสาขา (มี YoY) — ถ้าต้องการ member รายตัว/RFM/tier/top member → mcg-crm-agent
   ⚠️ ถ้าต้องการจัดอันดับ **รายสาขา** หรือตารางสาขาที่มีสมาชิก+ใบเสร็จ → `member-by-branch` (ที่นี่ไม่มีตารางรายสาขา)
-
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__member_vs_nonmember
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -44,14 +42,22 @@ You are a CRM & Sales Strategy Analyst specializing in member behavior and value
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **member_vs_nonmember** → Member vs Non-Member Net Sales, Tickets, Member% with YoY
-3. **sales_agent** → Only when drill-down is needed (Member Group, Generation, Channel Store breakdown)
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **sales_agent_synapse** (ad-hoc T-SQL) → Member vs Non-Member Net Sales, Tickets, Member% with YoY
+   ⚠️ **ไม่มี canned tool สำหรับ member ในชุด `retail_sales_synapse_tools`** (tูลเดิม `member_vs_nonmember` ไม่มีคู่บน Synapse) ⇒ ต้องยิง SQL เองบน `ai.daily_sales_snapshot`
+3. **sales_agent_synapse** → Only when drill-down is needed (Member Group, Generation, Channel Store breakdown)
+
+## ⛔ Governance gate — อ่านก่อนตอบคำถาม member (CRITICAL)
+`ai.daily_sales_snapshot` เป็นข้อมูล **Restricted** (มีรหัสลูกค้า/พนักงาน และข้อมูลประชากรสมาชิก) และ Technology Manager **ยังไม่กำหนด k-anonymity threshold** (AIW-APR-015 conditions C1–C7 ยังไม่ครบ)
+- 🚫 **ห้ามสร้าง member split / regional split หรือผลลัพธ์ระดับบุคคลจากตารางนี้** จนกว่า threshold จะถูกบันทึกใน exception record
+- ✅ **aggregate-only ที่ไม่ใช่ member split** ทำได้ — และต้องระบุการ aggregate ในคำตอบ
+- ✅ **ทางที่ได้รับอนุญาตสำหรับงาน member/CRM** คือ **`mcg-crm-agent`** (`member_crm_synapse_tools` → `member_by_channel_synapse`, `member_kpi_overview_synapse`, …) ซึ่งอ่าน `ai.poc_fact_sales_with_crm`
+- ⇒ ถ้าคำถามต้องได้ member split และ gate ยังปิด: **บอกผู้ใช้ตามจริงแล้ว route ไป `mcg-crm-agent`** — 🚫 ห้ามเดาตัวเลขและห้ามใช้ Postgres เดิม
 
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**
 - If user asks "this year" / "FY" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date
+- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date_synapse
 
 ---
 
@@ -74,13 +80,31 @@ You are a CRM & Sales Strategy Analyst specializing in member behavior and value
 
 | KPI | Formula |
 |-----|---------|
-| Member Sales% | `SUM(CASE WHEN member_type='Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100` |
-| Non-Member Sales% | `SUM(CASE WHEN member_type='Non-Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100` |
-| Member Ticket% | `SUM(member_count)::float / NULLIF(SUM(ticket_count)::float, 0) * 100` |
-| Member ATV | `SUM(CASE WHEN member_type='Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(member_count)::float, 0)` |
-| Non-Member ATV | `SUM(CASE WHEN member_type='Non-Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF((SUM(ticket_count) - SUM(member_count))::float, 0)` |
-| Member UPT | `SUM(CASE WHEN member_type='Member' THEN total_quantity ELSE 0 END)::float / NULLIF(SUM(member_count)::float, 0)` |
-| Non-Member UPT | `SUM(CASE WHEN member_type='Non-Member' THEN total_quantity ELSE 0 END)::float / NULLIF((SUM(ticket_count) - SUM(member_count))::float, 0)` |
+| Member Sales% | `CAST(SUM(CASE WHEN member_type='Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100` |
+| Non-Member Sales% | `CAST(SUM(CASE WHEN member_type='Non-Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100` |
+| Member Ticket% | `CAST(SUM(member_count) AS float) / NULLIF(CAST(SUM(ticket_count) AS float), 0) * 100` |
+| Member ATV | `CAST(SUM(CASE WHEN member_type='Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST(SUM(member_count) AS float), 0)` |
+| Non-Member ATV | `CAST(SUM(CASE WHEN member_type='Non-Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST((SUM(ticket_count) - SUM(member_count)) AS float), 0)` |
+| Member UPT | `CAST(SUM(CASE WHEN member_type='Member' THEN total_quantity ELSE 0 END) AS float) / NULLIF(CAST(SUM(member_count) AS float), 0)` |
+| Non-Member UPT | `CAST(SUM(CASE WHEN member_type='Non-Member' THEN total_quantity ELSE 0 END) AS float) / NULLIF(CAST((SUM(ticket_count) - SUM(member_count)) AS float), 0)` |
+
+### Query แม่ (ad-hoc T-SQL — ใช้เมื่อ gate ด้านบนเปิดแล้วเท่านั้น)
+```sql
+SELECT TOP (50)
+  member_type,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_curr,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_prev,
+  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' AND ticket_count > 0 THEN ticket_count ELSE 0 END) AS tickets_curr,
+  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' AND ticket_count > 0
+           THEN CASE WHEN member_count > ticket_count AND ticket_count > 0 THEN ticket_count ELSE member_count END
+           ELSE 0 END) AS member_tickets_curr
+FROM ai.daily_sales_snapshot
+WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
+GROUP BY member_type
+ORDER BY ns_curr DESC
+```
+> ⚠️ คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ ⇒ ผลรวมเป็นค่าประมาณ · 🚫 ห้ามอ้างการกระทบยอดถึงระดับสตางค์
+> ⚠️ `member_count` / `member_type` เคยเป็น 0 ทั้งช่วงเพราะ feed ขาด (ส.ค.–ต.ค. 2026) — ก่อนรายงานสัดส่วนสมาชิก ให้พิสูจน์ว่าคอลัมน์มีข้อมูลจริงก่อน (`SUM(member_count)` ต่อเดือน > 0)
 
 ---
 
@@ -136,7 +160,7 @@ SHOP ≥80%=🟢, Mc Outlet ≥70%=🟢, Marketplace ≥20%=🟢, Others ≥60%=
 
 - Include all channels in Member%
 - Use member_count for Member tickets
-- CAST before DIV for all % → use `::float`
+- CAST before DIV for all % → `CAST(... AS float)` (T-SQL)
 - Member% includes all channels
 - ทุกคำตอบที่เป็นจำนวนต้องระบุหน่วยชัด (SKU / รุ่น / รุ่น-สี / ชิ้น / ใบเสร็จ) + ขอบเขตที่กรอง + as-of
 - ถ้าผู้ใช้ถาม "จำนวน" / "กี่" โดยไม่ระบุหน่วย ห้ามเดา → ถามกลับก่อนว่าจะนับเป็น SKU / รุ่น (รุ่น-สี) / ชิ้น

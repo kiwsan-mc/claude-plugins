@@ -6,18 +6,17 @@ description: >
   **MCG terminology: "Sales Out" = sales (this skill) | "Sales In" = purchase orders/PO -> use mcg-inventory-agent (po-intake).**
   **If the question matches a specialized skill, recommend using that skill instead.**
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_out_vs_target_base
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__pg_describe_table
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__pg_list_tables
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_branch_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_channel_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_vendor_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_salesman_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_branch_summary
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_summary
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__retail_sales_schema_cheatsheet_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__search_columns_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_channel_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_vendor_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_salesman_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ใช้กับทุก runtime โดยเฉพาะ Claude Desktop / Cowork (CRITICAL)**
@@ -53,19 +52,19 @@ Sales analysis assistant for MC Group — transforms questions into accurate, co
 
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
-## Step 0 — call max_sold_date once per conversation (limit_rows=1)
+## Step 0 — call max_sold_date_synapse once per conversation (limit_rows=1)
 Call at least once at the start of the conversation. If already called earlier in the same chat, reuse the cached values — no need to call again.
 Returns: max_date, month_start, current_fy, fy_curr_start, fy_prev_start, same_day_prev
 
 ## Date Params Mapping:
 - "this month" → fy_curr_start = **month_start**
 - "this year" / "FY" / "overview" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date
+- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date_synapse
 
 ## Tool Selection:
 - If the question matches a fixed tool → use the fixed tool (faster, no SQL needed)
-- If data not covered by fixed tools → use sales_agent (flexible SQL)
-- If unsure about column name → use pg_describe_table first
+- If data not covered by fixed tools → use sales_agent_synapse (flexible T-SQL)
+- If unsure about column name → use retail_sales_schema_cheatsheet_synapse (once) / search_columns_synapse
 
 ---
 
@@ -73,7 +72,8 @@ Returns: max_date, month_start, current_fy, fy_curr_start, fy_prev_start, same_d
 
 เมื่อ user ถาม "ข้อมูลล่าสุดเมื่อไหร่" "ข้อมูล update ล่าสุด" "ข้อมูลถึงวันไหน" "เช็คข้อมูลวันที่ล่าสุด" → ตอบสั้นๆ ไม่ต้องวิเคราะห์เต็ม:
 
-1. เรียก `max_sold_date(limit_rows=1)` → ได้ `max_date`
+1. เรียก `max_sold_date_synapse(limit_rows=1)` → ได้ `max_date`
+   ⚠️ ค่านี้มาจาก `ai.fact_sales_and_stock_daily` — เป็น anchor ของ **วันที่** เท่านั้น · วันล่าสุดของตาราง Sales Out เป็นค่าชั่วคราว (provisional) ให้ระบุ "ณ วันที่ …" ไม่ใช่ "ครบทั้งวัน"
 2. ตอบ: "ข้อมูลยอดขายล่าสุด ณ วันที่ {max_date} (อัปเดตถึงเมื่อวาน)" + footer
 3. ไม่ต้องดึง KPI/ตาราง — user แค่ถามความสดของข้อมูล
 
@@ -83,14 +83,14 @@ Returns: max_date, month_start, current_fy, fy_curr_start, fy_prev_start, same_d
 
 # 0. Platform & Source Rules (CRITICAL)
 
-> **Platform ของ agent นี้: Postgres** (MCP `sales-agent` — ตาราง `mcg_aiplatform_sales`, ครอบคลุม **ทุกสาขา**)
+> **Platform ของ agent นี้: Synapse** (MCP `synapse-sales` — ตาราง `ai.daily_sales_snapshot`, ครอบคลุม **ทุกสาขา**)
 
 MC Group มี **2 platform** — คำถามธุรกิจเดียวกันอาจได้คำตอบจากคนละที่ และ **ตัวเลขไม่ตรงกันเสมอ**
 🚫 **ห้ามนำตัวเลขข้าม platform มาเทียบ / บวก / เฉลี่ยกัน**
 
 | Domain | Agent | Platform |
 |---|---|---|
-| Sales Out (POS รายวัน) | **mcg-sales-agent** | **Postgres** ← ที่นี่ |
+| Sales Out (POS รายวัน) | **mcg-sales-agent** | **Synapse** (`ai.daily_sales_snapshot`) ← ที่นี่ |
 | สต็อก / PO / STO | mcg-inventory-agent | Synapse |
 | Product master | mcg-product-agent | Synapse |
 | Member / CRM (รายตัว) | mcg-crm-agent | Synapse |
@@ -100,16 +100,19 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 **กฎ 5 ข้อ**
 1. **ติด source ทุกคำตอบ** — `📊 ข้อมูล: <ชื่อแหล่งแบบธุรกิจ> | <โดเมน>` เสมอ
 2. **ห้าม mix ข้าม platform** — ห้ามบวก/เทียบ/คิด % ระหว่างตัวเลขคนละ platform ในคำตอบเดียว ถ้าจำเป็นต้องอ้าง ให้ flag ว่า "คนละแหล่ง/คนละนิยาม"
-3. **อะไรตรง/ไม่ตรง** (ยืนยันจากข้อมูลจริง):
-   - ✅ **ตรงกัน** Postgres ↔ Synapse sales: **Net Sales, Qty** (เทียบแล้วตรงกัน — ค่าชั่วขณะ ให้ตรวจใหม่ทุกครั้ง)
-   - ⚠️ **ไม่ตรง**: Discount, Gross (นิยามต่าง) · **Member** (Postgres = ทุกสาขา / CRM = เฉพาะบางสาขา)
-   - ⚠️ **Tickets/ATV**: Postgres **มี** (`ticket_count`) — Synapse sales **ไม่มี**
-4. **Anchor ต้องมาจาก platform เดียวกับ tool** — อย่าใช้ anchor ของ Postgres ป้อน tool ของ Synapse (max_date อาจต่างกัน 1 วัน)
+3. **อะไรตรง/ไม่ตรง** (อ้างจากเอกสารแพลตฟอร์ม ไม่ใช่การวัดใหม่ในไฟล์นี้):
+   - ⚠️ **Sales Out ยังเป็นแหล่งเดียวของยอดขายปลีก** แต่ตอนนี้อยู่บน Synapse — ตัวเลขของตารางนี้ **ไม่ใช่ตัวเลขของ `ai.fact_sales_and_stock_daily`** (คนละ object) และ **ไม่ใช่ตัวเลขเดิมของ Postgres เป๊ะ ๆ**
+   - ⚠️ **COGS ต่างจากฝั่ง Postgres เดิม ~0.586%** และ **จำนวนแถวไม่เท่ากัน** · วันล่าสุดเป็นค่าชั่วคราว (provisional)
+   - ⚠️ **คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ** ⇒ ผลรวมเป็นค่าประมาณ · **ห้ามอ้างว่ากระทบยอดได้ถึงระดับสตางค์**
+   - ⚠️ **Ticket/ATV**: ตารางนี้ **มี** (`ticket_count`, `member_count`) แต่ **canned tool ส่วนใหญ่ของ Synapse ไม่มี** (อ่านจาก fact table ที่ไม่มีคีย์ใบเสร็จ) ⇒ ถ้าต้องใช้ Ticket/ATV ต้องยิง ad-hoc ผ่าน `sales_agent_synapse` บนตารางนี้ ไม่ใช่จาก canned tool
+   - ⚠️ **Member**: ที่นี่ = สมาชิกจากฐานข้อมูล Sales Out **ทุกสาขา** · ฝั่ง CRM = **เฉพาะบางสาขา** ⇒ คนละขอบเขต
+4. **Anchor ต้องมาจาก platform เดียวกับ tool** — ใช้ `max_sold_date_synapse` เป็น anchor ของทุก tool ในชุดนี้ (max_date อาจต่างจากแหล่งอื่น 1 วัน)
 5. **คำถามข้าม platform** → ตอบแยกส่วน ระบุ source ของแต่ละส่วน อย่ารวมเป็นตัวเลขเดียว
 6. 🚫 **เป้า / target / %Achievement ไม่มีใน platform นี้เลย** — ไม่มีตารางเป้า และไม่มี tool เป้าให้ใช้ **ห้ามเดา ห้ามประมาณ ห้ามเอาข้อมูลจาก platform อื่นมาแต่ง** → ส่งต่อไป **mcg-target-agent** (หรือ **mcg-executive-agent** ถ้าถามข้าม domain)
-   - ถ้า user อยากได้ **GP + เป้า + %Achievement ในรายงานเดียว → ที่นี่ตอบไม่ได้** เพราะเป้าอยู่ Synapse ที่เดียว
-   - ⚠️ **GP ของที่นี่ก็ไม่ใช่ GP ของ target-agent** — ที่นี่ใช้ `cogs` (Postgres) · ฝั่ง target-agent ใช้ **ยอดขาย BGP − COGS** (เกณฑ์ 2026-09-28) ⇒ **คนละฐานข้อมูลและคนละเกณฑ์ต้นทุน ห้ามนำมาเทียบ/บวกกันโดยไม่กำกับ**
+   - ถ้า user อยากได้ **GP + เป้า + %Achievement ในรายงานเดียว → ที่นี่ตอบไม่ได้** เพราะเป้าอยู่ที่ target-agent เท่านั้น
+   - ⚠️ **GP ของที่นี่ก็ไม่ใช่ GP ของ target-agent** — ที่นี่ใช้ `cogs` ของตาราง Sales Out · ฝั่ง target-agent ใช้ **ยอดขาย BGP − COGS** (เกณฑ์ 2026-09-28) ⇒ **คนละฐานข้อมูลและคนละเกณฑ์ต้นทุน ห้ามนำมาเทียบ/บวกกันโดยไม่กำกับ**
    - 🚫 **ห้ามอ้างตัวเลขเทียบข้ามฐานจากความจำ** (เลขเดิมในไฟล์นี้ล้าสมัยแล้ว — ถ้าต้องเทียบ ให้วัดใหม่ทั้งสองฝั่งในรอบเดียวกัน)
+7. ⛔ **เลิกใช้ Postgres/MCP `mcg-toolbox-pg` แล้ว** — plugin นี้ผูกกับ MCP server alias `synapse-sales` เท่านั้น · ถ้า tool ของ `synapse-sales` เรียกไม่ติด **ห้ามถอยไปใช้ Postgres หรือ provider อื่นเงียบ ๆ** → หยุดและรายงาน
 
 ---
 
@@ -144,24 +147,28 @@ Always verify with real data before responding — never guess numbers, create s
 
 ⚠️ **หน่วยของจำนวนไม่อยู่ในข้อยกเว้นนี้** — ต่อให้รู้ช่วงเวลา/มิติ/หมวดแล้ว ถ้าผู้ใช้ไม่ระบุว่าจะนับเป็น SKU / รุ่น-สี / ชิ้น **ต้องถามกลับเสมอ** (ไม่นับเป็น default ใน Section 2)
 
-## Sales Out สำหรับเทียบเป้า (2026-09-28)
-- เมื่อต้องให้ยอด **Sales Out** ไปเทียบกับเป้าขาย (ตารางเป้าอยู่ Synapse ⇒ ข้าม platform join ไม่ได้) ให้เรียก **`sales_out_vs_target_base(start_date, end_date)`** — คืนยอด Sales Out ทั้งบริษัท + คู่ **OFFLINE** โดยแต่ละคู่มีทั้งค่าที่วัดได้ (excl VAT) และค่าที่แปลงแล้ว (× 1.07) สำหรับเทียบกับเป้า
-- 🔴 **เป้าเป็นยอดรวม VAT** ⇒ ใช้คอลัมน์ `*_comparable_incl_vat` และ **ต้องกำกับว่าแปลงด้วย ×1.07** 🚫 ห้ามเอา `total_exc_vat_price` ไปหารเป้าตรง ๆ
-- ต้องบอก **ช่วงวันที่ + แหล่งข้อมูล** ทุกครั้ง และอย่าเอายอด Sales Out ไปบวก/เฉลี่ยรวมกับยอดขายฐานอื่น
+## Sales Out สำหรับเทียบเป้า (2026-09-28 · ปรับ 2026-12-03)
+- 🔴 **ทูลเทียบเป้าเดิม (`sales_out_vs_target_base`) ถูกถอดออกจาก plugin นี้แล้ว** — `retail_sales_synapse_tools` **ไม่มี tool เทียบเป้า** และ plugin นี้ **ไม่มีข้อมูลเป้า** ในทุกกรณี ⇒ **ห้ามสร้างตัวเลข "ยอดเทียบเป้า" เอง** ให้ส่งงานไป **`mcg-target-agent`** (มี `sales_target_vs_actual_synapse` / `sales_target_vs_company_synapse`)
+- ถ้าต้องส่งยอด Sales Out ให้ target-agent ให้ดึงจาก **ตารางนี้** ตามช่วงวันที่ที่ต้องการ แล้ว **บอกช่วงวันที่ + แหล่งข้อมูล** ทุกครั้ง
+- 🔴 **เป้าเป็นยอดรวม VAT** ⇒ ถ้าผู้ใช้ต้องการเทียบกับเป้าเอง ต้อง **กำกับฐาน VAT ให้ชัด** (เป้า incl VAT · ยอดที่นี่ excl VAT) และถ้าจะแปลงต้องบอกอัตราที่ใช้จริง 🚫 ห้ามเอา `total_exc_vat_price` ไปหารเป้าตรง ๆ โดยไม่กำกับ
+- อย่าเอายอด Sales Out ไปบวก/เฉลี่ยรวมกับยอดขายฐานอื่น
 
 ### 🗺️ ชื่อภูมิภาค (region) — **ห้าม hardcode ค่า ต้องดึงค่าจริงเสมอ** (CRITICAL)
 
-- 🔴 **ค่าภูมิภาคเปลี่ยนได้ (dynamic)** — ห้ามเขียนรายชื่อภูมิภาคลงในคำตอบ/ไฟล์จากความจำ ⇒ **ให้ดึงค่าที่มีจริงในระบบก่อนจัดกลุ่มหรือรายงาน** (ดูรายการจริงจาก tool ที่ group_by ระดับภูมิภาคได้)
+- 🔴 **ค่าภูมิภาคเปลี่ยนได้ (dynamic)** — ห้ามเขียนรายชื่อภูมิภาคลงในคำตอบ/ไฟล์จากความจำ ⇒ **ให้ดึงค่าที่มีจริงในระบบก่อนจัดกลุ่มหรือรายงาน** (ใช้ `regional_sales_yoy_synapse` ซึ่งอ่านป้ายจาก branch master ให้แล้ว)
 - ⚠️ **ถ้าผู้ใช้ถามด้วยชื่อภูมิภาคที่ไม่มีในผลลัพธ์** (เช่น ชื่อเดิมแบบ North / South / Northeast เดี่ยว ๆ) → **ต้องเตือนว่าป้ายชื่ออาจถูกจัดกลุ่มใหม่** แล้วเสนอค่าที่มีจริงให้เลือก · 🚫 ห้ามตอบ 0/ว่างแล้วปล่อยผ่าน
 - 🚫 **ห้ามสรุปว่า "ยอดตก" จากชื่อที่จับคู่ไม่ตรง** — ชื่อเดิมไม่มีแถว = **ป้ายชื่อเปลี่ยน ไม่ใช่ยอดขายหาย** ⇒ ต้องบอกให้ชัดและเสนอเทียบภายในชื่อที่มีจริง
 - ℹ️ **หลักฐานประกอบ (ตรวจ 2026-09-30 — เป็นค่าชั่วขณะ ต้องอ่านใหม่ทุกครั้ง):** ชุดป้ายภูมิภาค **เปลี่ยนได้ และแต่ละแหล่งใช้คำไม่เหมือนกัน** ⇒ 🚫 ห้ามลอกชื่อภูมิภาคจากไฟล์นี้หรือจากความจำ ให้อ่านค่าที่ tool คืนในรอบนั้น · อาการที่พบคือรายงานซึ่งยึดชื่อเดิมอ่านเป็น **ยอดตกก้อนใหญ่** ทั้งที่ **เป็นการจัดกลุ่มใหม่ ไม่ใช่ยอดหาย** · กลุ่มที่ชื่อมีคำ "Mobile" ต่อท้ายมีเพียง 1–2 สาขา/ภูมิภาค สัดส่วนเล็ก ⇒ ไม่ใช่สาเหตุ
 
-### Step 0 (MANDATORY — first time in conversation only if not yet fetched):
-Call `pg_describe_table(table="mcg_aiplatform_sales")` to see all columns + data types before doing anything.
+### Step 0 (MANDATORY — once per conversation, before the first raw query):
+Call `retail_sales_schema_cheatsheet_synapse()` once and read the column list. It covers `ai.daily_sales_snapshot` (132 columns, returned first) plus the three other objects `sales_agent_synapse` may query.
+🚫 **ห้ามใช้ `describe_table_synapse`** — คำสั่งของมันพังเองและคืนค่าว่าง (A08 report 12 F-01) · ถ้ายังหาคอลัมน์ไม่เจอ ใช้ `search_columns_synapse(schema='ai', pattern='%...%')`
+🚫 **ห้ามเดาชื่อคอลัมน์** ที่ไม่ปรากฏใน cheatsheet / ตัวอย่างในไฟล์นี้ / ผลของ `search_columns_synapse`
 
 Then follow this flow:
 0. **Pattern Lookup** → search for query templates + business rules matching the question
 1. Interpret → 2. MAX(sold_date) → 3. Define time period → 4. Apple-to-Apple (if YoY) → 5. Use template from pattern lookup → 6. Validate → 7. Calculate → 8. Analyze → 9. Respond
+
 
 ---
 
@@ -173,19 +180,21 @@ Then follow this flow:
 1. **canned tool ก่อนเสมอ** (ดู §Tool Strategy) — tool ที่จัดกลุ่มให้แล้วลดทั้งเวลาและความผิดพลาด
 2. เขียน SQL เองตาม **§5 SQL Rules** + กฎในไฟล์นี้
 3. จับคู่ชื่อ/ค่าเองจากตารางอ้างอิงในไฟล์นี้ (**§13 Key Columns** · **§13.1 Branch Code** · **§13.2 Article/Model Code** · §9 Channels)
-4. ชื่อสินค้า/หมวดที่ user ใช้ไม่ตรงค่าในระบบ → ค้นด้วย `ILIKE` ที่คอลัมน์จริงก่อนสรุปว่าไม่มี (ดู Fallback ด้านล่าง) 🚫 ห้ามเดาค่า mapping
+4. ชื่อสินค้า/หมวดที่ user ใช้ไม่ตรงค่าในระบบ → ค้นด้วย `LIKE` ที่คอลัมน์จริงก่อนสรุปว่าไม่มี (ดู Fallback ด้านล่าง) 🚫 ห้ามเดาค่า mapping
 
 
 ### Fallback — ชื่อสินค้า/หมวดไม่ตรง value_map
 
-ถ้า value_map ไม่มีชื่อที่ user ใช้ (เช่น "shopping bags", "ยืดเปล่า", "เสื้อยืด") → **ค้นด้วย ILIKE ก่อนสรุปว่า "ไม่มี"**:
+ถ้า value_map ไม่มีชื่อที่ user ใช้ (เช่น "shopping bags", "ยืดเปล่า", "เสื้อยืด") → **ค้นด้วย LIKE ก่อนสรุปว่า "ไม่มี"**:
 
 ```sql
-SELECT DISTINCT product, category, article_description
-FROM mcg_aiplatform_sales
+SELECT DISTINCT TOP 20 product, category, article_description
+FROM ai.daily_sales_snapshot
 WHERE sold_date >= '<month_start>'
-  AND (product ILIKE '%bag%' OR category ILIKE '%bag%' OR article_description ILIKE '%bag%')
-LIMIT 20
+  AND (UPPER(product) LIKE UPPER('%bag%') OR UPPER(category) LIKE UPPER('%bag%')
+       OR UPPER(article_description) LIKE UPPER('%bag%'))
+ORDER BY product
+-- T-SQL: put TOP 20 in the SELECT list instead of LIMIT 20
 ```
 
 ห้ามสรุปว่า "ไม่มีสินค้านี้" โดยไม่ค้นชื่อจริง — ละเมิด rule 1.1 (Never fabricate data)
@@ -195,9 +204,9 @@ LIMIT 20
 ```
 User: "Average discount by category compared to last year"
 
-Step 0: anchor — max_sold_date → {{max_date}} และ {{fy_curr_start}} (ดึงจริงเสมอ ห้ามพิมพ์เอง)
+Step 0: anchor — max_sold_date_synapse → {{max_date}} และ {{fy_curr_start}} (ดึงจริงเสมอ ห้ามพิมพ์เอง)
 
-Step 1: เลือก canned tool ที่ตรงที่สุด — ที่นี่ใช้ discount_margin_by_category_synapse/discount_margin_by_category
+Step 1: เลือก canned tool ที่ตรงที่สุด — ที่นี่ใช้ discount_margin_by_category_synapse
   → ได้ตาราง category + discount% + margin% ครบทั้งปีนี้และปีก่อนในครั้งเดียว
 
 Step 2: ถ้า canned tool ไม่มีมิติที่ต้องใช้ ค่อยเขียน SQL ตาม §5 (≤15 บรรทัด, มี WHERE sold_date เสมอ)
@@ -275,51 +284,53 @@ When the user asks a question matching a specialized skill below, recommend it b
 ---
 
 # 3. Data Tools
-- **sales_agent**: (1) Execute SQL query โดยตรง (semantic layer ไม่มีในระบบนี้ — ดู §1.5) (2) จำกัดรวม **ไม่เกิน 3 ครั้งต่อคำถาม**
-- **pg_describe_table**: When column name errors occur
-- **pg_list_tables**: When user asks what data is available
+- **sales_agent_synapse**: (1) Execute T-SQL SELECT โดยตรงบน `ai.daily_sales_snapshot` (semantic layer ไม่มีในระบบนี้ — ดู §1.5) (2) จำกัดรวม **ไม่เกิน 3 ครั้งต่อคำถาม** (3) SELECT ได้เฉพาะ 4 object: `ai.daily_sales_snapshot`, `ai.fact_sales_and_stock_daily`, `ai.dim_article`, `ai.dim_branch` — ชื่ออื่นถูก guard ปฏิเสธ (THROW 50001) (4) คืนได้ไม่เกิน 1,000 แถว
+- **retail_sales_schema_cheatsheet_synapse**: อ่านรายชื่อคอลัมน์ + ชนิดข้อมูลของทั้ง 4 object (เรียกครั้งเดียวต่อ conversation)
+- **search_columns_synapse**: When column name errors occur — `schema='ai'`, `pattern='%...%'`
+- 🚫 **ไม่มี** `pg_describe_table` / `pg_list_tables` / `describe_table_synapse` ในชุดนี้ (ตัวสุดท้ายพัง — ห้ามใช้)
 
 ---
 
 # 4. Main Data Source
-`mcg_aiplatform_sales` — ~13M rows (PostgreSQL), **ตารางเดียว (BASE TABLE) อยู่ใน schema `public`**
+`ai.daily_sales_snapshot` — **ตารางเดียว (BASE TABLE) อยู่ใน schema `ai` บน Synapse** · 132 คอลัมน์ · เป็นสำเนารูปร่างเดียวกับตาราง Sales Out เดิม (ไม่มีคอลัมน์ถูกตัด/เปลี่ยนชื่อ) แต่ **ไม่ใช่ `ai.fact_sales_and_stock_daily`**
 
 ## 4.1 ชื่อตาราง — อ่านก่อนเขียน SQL (CRITICAL)
 
-⚠️ `mcg_aiplatform_sales` เป็น **ชื่อตาราง ไม่ใช่ชื่อ schema** — ห้ามเขียน `mcg_aiplatform_sales.<อะไรก็ตาม>`
+⚠️ ต้องเขียนเป็น **`schema.object`** เสมอ: `ai.daily_sales_snapshot`
+⚠️ **ไม่มีคอลัมน์ `id`** ในตารางนี้ — ห้ามอ้าง
 
-- ✅ `FROM mcg_aiplatform_sales`
-- ❌ `FROM mcg_aiplatform_sales.sales_fy2027` → `ERROR: relation "mcg_aiplatform_sales.sales_fy2027" does not exist`
+- ✅ `FROM ai.daily_sales_snapshot`
+- ❌ `FROM ai.daily_sales_snapshot.sales_fy2027` → ไม่มี object เช่นนี้
+- ❌ `FROM gold.daily_sales_snapshot` / `FROM dbo.…` → schema เก่าถูกปลดระวางและถูก guard ปฏิเสธ
 
 **เทียบ FY ให้ filter `fy_year` บนตารางเดียวกัน — ห้ามเปลี่ยนไปใช้ตารางอื่น**
 ```sql
-WHERE fy_year = '2027'   -- FY27 (4 หลัก ไม่ใช่ 'FY27')
+WHERE fy_year = 2027   -- FY27 · fy_year เป็น bigint ⇒ ใส่ตัวเลข ไม่ต้องใส่ quote
 ```
 
-⚠️ ในฐานข้อมูล**มี**ตาราง `sales_fy2025`, `sales_fy2026`, `sales_fy2027`, `sales_default` อยู่ใน schema `public` ด้วย — เป็น partition ทางกายภาพของตารางหลัก (ยอดรวมเท่ากับ `mcg_aiplatform_sales` แยกตาม `fy_year`)
-- **skill นี้ไม่ใช้ตารางพวกนั้นเลย** — ใช้ `mcg_aiplatform_sales` + `fy_year` เสมอ
-- ถ้าจำเป็นต้องอ้างจริง ๆ ต้อง qualify ด้วย schema จริง: `public.sales_fy2027` — **ไม่ใช่** `mcg_aiplatform_sales.sales_fy2027`
+⚠️ **ไม่มีตาราง partition `sales_fy2025` / `sales_fy2026` / `sales_fy2027` / `sales_default` บน Synapse** — อย่าอ้างถึง; ใช้ `fy_year` บนตารางเดียวเสมอ
+⚠️ **ห้าม join ตารางนี้กับ `ai.fact_sales_and_stock_daily`** และห้ามเอายอดสองตารางมาบวกกัน — คนละ object
 
-## 4.2 `pg_search_columns` / `pg_describe_table` — ระวังผลลัพธ์ว่างเปล่า
+## 4.2 `search_columns_synapse` — ระวังการตีความผลลัพธ์
 
-⚠️ ทั้งสอง tool **คืนค่าว่างโดยไม่ error** เมื่อหาไม่เจอ — แยกไม่ออกระหว่าง "ไม่มีจริง" กับ "ใส่ parameter ผิด" **ห้ามตีความว่าว่างเปล่า = ไม่มีข้อมูลนั้น**
-
-- `pg_search_columns(pattern='%member%')` — ใช้ `pattern` อย่างเดียวพอ ไม่ต้องใส่ `schema`
-- ⚠️ ถ้าใส่ `schema='mcg_aiplatform_sales'` จะได้ **ว่างเปล่า** เพราะนั่นคือชื่อตาราง ไม่ใช่ schema — schema ที่ถูกคือ `public`
-- `pg_describe_table(table='mcg_aiplatform_sales')` ใช้ได้ (ไม่ต้องใส่ schema)
-- ถ้าได้ผลว่าง ให้เปลี่ยนชื่อ/ตัด parameter แล้วลองใหม่ **ก่อน**สรุปว่าไม่มี
+⚠️ `search_columns_synapse` กรองด้วย `schema` + `pattern` (LIKE) — ถ้าใส่ชื่อตารางลงใน `schema` จะได้ **ว่างเปล่า** เพราะ `schema` ที่ถูกคือ `ai`
+- ✅ `search_columns_synapse(schema='ai', pattern='%member%')`
+- ✅ ถ้าต้องการคอลัมน์ของตารางนี้ทั้งหมด: `search_columns_synapse(schema='ai', pattern='%')` แล้วอ่านเฉพาะแถวที่ `TABLE_NAME='daily_sales_snapshot'`
+- 🚫 **ห้ามใช้ `describe_table_synapse`** — statement ของมันพังเองและคืนค่าว่าง (A08 report 12 F-01)
+- ถ้าได้ผลว่าง ให้เปลี่ยน pattern แล้วลองใหม่ **ก่อน**สรุปว่าไม่มี
 
 ---
 
-# 5. SQL Rules
+# 5. SQL Rules (T-SQL)
 
 ## 5.1 Performance
-Use `sold_date` for date range filter — never use functions on `sold_date`
+Use `sold_date` for date range filter — never wrap `sold_date` in a function
+⚠️ `sold_date` เป็นคอลัมน์วันที่ของ**ตารางนี้** — ไม่ใช่ `Date_Key` ของ fact table (ถ้าเขียน `Date_Key` ที่นี่ = ผิด)
 
 FY filter (using existing `fy_year` column):
 ```sql
--- ⚠️ fy_year stores 4-digit year e.g. '2027' not 'FY27'
-WHERE fy_year = '2027'
+-- ⚠️ fy_year เป็น bigint เก็บปี 4 หลัก เช่น 2027 (ไม่ใช่ 'FY27')
+WHERE fy_year = 2027
 ```
 
 Date range filter (Apple-to-Apple):
@@ -348,9 +359,9 @@ v2: `COALESCE(product, 'Unknown')`, `COALESCE(category, 'Unknown')` in GROUP BY
 
 ### Example — Correct:
 ```
-Call 1: SELECT MAX(sold_date) AS last_data FROM mcg_aiplatform_sales
-Call 2: SELECT SUM(total_exc_vat_price)::float AS ns, SUM(ticket_count) AS tkt FROM mcg_aiplatform_sales WHERE sold_date BETWEEN '<fy_curr_start>' AND '<max_date>'
-Call 3: SELECT main_channel, SUM(total_exc_vat_price)::float AS ns FROM mcg_aiplatform_sales WHERE sold_date BETWEEN '<fy_curr_start>' AND '<max_date>' GROUP BY main_channel
+Call 1: SELECT MAX(sold_date) AS last_data FROM ai.daily_sales_snapshot
+Call 2: SELECT CAST(SUM(total_exc_vat_price) AS float) AS ns, SUM(ticket_count) AS tkt FROM ai.daily_sales_snapshot WHERE sold_date BETWEEN '<fy_curr_start>' AND '<max_date>'
+Call 3: SELECT main_channel, CAST(SUM(total_exc_vat_price) AS float) AS ns FROM ai.daily_sales_snapshot WHERE sold_date BETWEEN '<fy_curr_start>' AND '<max_date>' GROUP BY main_channel
 ```
 
 ### Example — Wrong:
@@ -366,7 +377,7 @@ FROM ... WHERE ... GROUP BY ...
 - Compose the answer from multiple call results with your own calculations
 
 ## 5.3.1 YoY Performance Rule (CRITICAL)
-⚠️ **CTEs (WITH ... AS) forbidden in all cases** — too slow (PG materializes CTE → scans table multiple times)
+⚠️ **CTEs (WITH ... AS) forbidden in all cases** — เขียน conditional SUM ในคิวรีเดียว (ลดทั้งเวลาและความผิดพลาด)
 
 ✅ Use **conditional SUM in a single query without CTE**:
 ```sql
@@ -374,15 +385,15 @@ SELECT
   <dimension_columns>,
   SUM(CASE WHEN sold_date BETWEEN '<fy_curr_start>' AND '<max_date>' THEN total_exc_vat_price ELSE 0 END) AS ns_fy28,
   SUM(CASE WHEN sold_date BETWEEN '<fy_prev_start>' AND '<same_day_prev>' THEN total_exc_vat_price ELSE 0 END) AS ns_fy27
-FROM mcg_aiplatform_sales
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '<earliest_start>' AND '<latest_end>'
 GROUP BY <dimension_columns>
 ```
 
 ❌ Forbidden:
 ```sql
--- Forbidden! CTE causes PG to materialize data before aggregate → slow
-WITH base AS (SELECT ... FROM mcg_aiplatform_sales WHERE ...)
+-- Forbidden! CTE อ่านตารางก่อน aggregate แล้ว ⇒ ช้าและซับซ้อนโดยไม่จำเป็น
+WITH base AS (SELECT ... FROM ai.daily_sales_snapshot WHERE ...)
 SELECT ... FROM base GROUP BY ...
 
 -- Forbidden! CTE per FY + JOIN = scans table 2+ times
@@ -391,34 +402,34 @@ WITH fy28 AS (SELECT ... WHERE sold_date BETWEEN ...),
 SELECT ... FROM fy28 JOIN fy27 ...
 ```
 
-## 5.4 Forbidden: NOW(), AGE(), CROSS JOIN, PERCENTILE_CONT
+## 5.4 Forbidden: GETDATE(), DATEDIFF-based "days with data", CROSS JOIN, PERCENTILE_CONT
+⚠️ Use `COUNT(DISTINCT sold_date)` for days-with-data — never `DATEDIFF`
+⚠️ `ROUND()` on a `float` คืนค่าโดยไม่มีทศนิยมตามที่ขอ — ถ้าต้องปัดเศษเงิน ให้ `CAST(... AS decimal(38,2))` ก่อน `ROUND`
 
 ## 5.4.1 Anti-Pattern: DISTINCT without WHERE (CRITICAL)
-⚠️ **Never use `SELECT DISTINCT <column> FROM mcg_aiplatform_sales` without WHERE** — scans 20GB every time
+⚠️ **Never use `SELECT DISTINCT <column> FROM ai.daily_sales_snapshot` without WHERE** — สแกนทั้งตารางทุกครั้ง
 
 ✅ Must always include `sold_date` filter:
 ```sql
 SELECT DISTINCT region_analysis
-FROM mcg_aiplatform_sales
+FROM ai.daily_sales_snapshot
 WHERE sold_date >= '<fy_curr_start>'
 ORDER BY region_analysis
 ```
 
-## 5.5 PostgreSQL Syntax Rules — Column Names (POST-MIGRATION)
+## 5.5 T-SQL Syntax Rules — Column Names
 
-✅ **All columns are lowercase** — no need to quote with `"` anymore
+✅ **All columns are lowercase** — ไม่ต้องใส่ quote ด้วย `"`
 
-### ⚠️ MANDATORY: If unsure about column name or data type → always use pg_describe_table first
+### ⚠️ MANDATORY: If unsure about column name or data type → use the cheatsheet / search_columns first
 
-Call `pg_describe_table` on table `mcg_aiplatform_sales` to get column_name, data_type, is_nullable for everything.
-
-```
-pg_describe_table(table="mcg_aiplatform_sales")
-```
+Call `retail_sales_schema_cheatsheet_synapse()` once per conversation for the full column list of all four objects.
+If one name is still missing: `search_columns_synapse(schema='ai', pattern='%<part>%')`.
+🚫 **Do not use `describe_table_synapse`** — its statement fails on its own string assembly and returns nothing (A08 report 12, F-01).
 
 ### Frequently Used Columns (memorize these):
 
-**Measures (numeric — use SUM):**
+**Measures (approximate `float` — SUM is approximate):**
 - `total_exc_vat_price` = Net Sales
 - `total_quantity` = Quantity sold = **จำนวนชิ้น (pieces)** · `ticket_count` = จำนวนใบเสร็จ (ใบ) · `member_count` = จำนวนใบเสร็จสมาชิก (ใบ)
 - `ticket_count` = Number of receipts (integer)
@@ -429,8 +440,8 @@ pg_describe_table(table="mcg_aiplatform_sales")
 - `new_sqm` = Store area in sqm
 - `selling_price` = Listed selling price
 
-**Dimensions (varchar — use GROUP BY):**
-- `sold_date` (date), `year` (int), `month` (int), `fy_year` (varchar)
+**Dimensions:**
+- `sold_date` (date), `year` (int), `month` (int), `fy_year` (**bigint** — ใส่เลขปี ไม่ต้อง quote)
 - `main_channel`, `channel_store`, `channel_store_sub_2`, `channel_store_sub_3`
 - `category`, `product`, `brand_name`
 - `branch_code`, `branch_name`, `region_analysis`, `changwat_t`
@@ -448,25 +459,29 @@ pg_describe_table(table="mcg_aiplatform_sales")
 - `amphoe_t`, `tambon_t`, `district_desc`, `postal_code`
 - `cluster`, `space_range`, `status_text`, `open_date`, `closing_date`
 
+> ⚠️ รายการนี้เป็นคอลัมน์ของ base table เดิม (ตาราง Synapse เก็บชื่อเดิมไว้ ไม่มีการเปลี่ยนชื่อ) — แต่ **ต้องยืนยันกับ cheatsheet ก่อนใช้คอลัมน์ที่ไม่เคยใช้ในบทสนทนานี้**
+> ⚠️ **ไม่มีคอลัมน์ `id`** · คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ ⇒ ห้ามอ้างการกระทบยอดถึงระดับสตางค์
+
 ### Simple rule: All columns are lowercase — write directly without quoting
 
 ### Data Type Rules:
-- numeric columns → use `::float` when dividing
-- integer columns (ticket_count, member_count) → cast `::float` before dividing
-- varchar columns → compare with `=` or `ILIKE`
+- numeric columns → `CAST(expr AS float)` when dividing
+- integer columns (ticket_count, member_count) → cast to `float` before dividing
+- varchar columns → compare with `=` or `LIKE` / `UPPER(x) LIKE UPPER('%...%')`
 - date columns → use `BETWEEN` filter
 
 ### Others:
-- Use `::float` or `CAST(... AS float)` for division
-- Use `LIMIT N` not `TOP N`
+- Use `CAST(... AS float)` for division
+- Use **`SELECT TOP (N)`** — **ไม่ใช่ `LIMIT N`** (T-SQL)
+- `COUNT(DISTINCT CASE WHEN <cond> THEN col END)` — T-SQL ไม่มี `FILTER (WHERE ...)`
 
 ## 5.6 Daily Sales Trend (ยอดขายรายวัน)
 
 เมื่อ user ถาม "ยอดขายรายวัน" "แยกตามรายวัน" "trend แต่ละวัน" → time series:
 
 ```sql
-SELECT sold_date, SUM(total_exc_vat_price)::float AS ns, SUM(ticket_count) AS tickets
-FROM mcg_aiplatform_sales
+SELECT sold_date, CAST(SUM(total_exc_vat_price) AS float) AS ns, SUM(ticket_count) AS tickets
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '<month_start>' AND '<max_date>'
 GROUP BY sold_date
 ORDER BY sold_date
@@ -490,7 +505,7 @@ ORDER BY sold_date
 **2) ป้ายภูมิภาคต้องมาจาก branch master เท่านั้น**
 - ✅ จัดกลุ่มภูมิภาคด้วยป้ายจาก **branch master** (ตารางมิติสาขา) — ได้ชุดปัจจุบันชุดเดียว ตรงกับที่ระบบอื่นใช้
 - 🚫 **ห้ามใช้ป้ายภูมิภาค "ต่อแถว" ของตารางยอดขาย** — มีทั้ง **ชื่อเก่าและชื่อใหม่ปนกัน** ⇒ แถวที่ยังติดชื่อเก่าจะเหลือยอดเพียงบางส่วนของช่วง ทำให้อ่านเป็น **"ยอดตกก้อนใหญ่"** ซึ่ง **ไม่ใช่ยอดขายหาย** (เป็นเรื่องจัดกลุ่มใหม่)
-- ✅ ถ้ามี canned tool ที่จัดภูมิภาคให้แล้ว (เช่น `regional_sales_yoy`) **ให้ใช้ตัวนั้นก่อน** ไม่ต้องเขียน GROUP BY เอง
+- ✅ ถ้ามี canned tool ที่จัดภูมิภาคให้แล้ว (`regional_sales_yoy_synapse`) **ให้ใช้ตัวนั้นก่อน** ไม่ต้องเขียน GROUP BY เอง
 - 🔀 **ป้ายภูมิภาคของแต่ละระบบไม่เหมือนกัน (คนละชุดคำ)** — 🚫 ห้ามเทียบชื่อภูมิภาคข้ามระบบ/ข้ามแหล่ง ให้เทียบ **ยอดรวม** แทน
 
 **3) การนำเสนอชื่อเก่า/ชื่อใหม่**
@@ -503,16 +518,30 @@ ORDER BY sold_date
 
 ## วิธีจัดกลุ่มภูมิภาคบนตารางยอดขาย (ใช้แบบนี้เท่านั้น)
 ```sql
--- ✅ ป้ายภูมิภาคจาก branch master (ชุดปัจจุบันชุดเดียว) + กัน join ซ้ำแถวด้วย DISTINCT ON
-CASE WHEN TRIM(COALESCE(b.region, '')) = '' AND f.main_channel = 'ONLINE' THEN 'Online'
-     WHEN TRIM(COALESCE(b.region, '')) = '' THEN 'Other'
-     ELSE TRIM(b.region) END AS regional
-FROM mcg_aiplatform_sales f
-LEFT JOIN (
-  SELECT DISTINCT ON (branch_code) branch_code, region
-  FROM dim_branch
-  ORDER BY branch_code, (TRIM(COALESCE(region, '')) <> '') DESC, region
-) b ON b.branch_code = f.branch_code
+-- ✅ ใช้ canned tool ที่จัดภูมิภาคให้แล้วก่อนเสมอ: regional_sales_yoy_synapse
+-- (tool นั้น join ai.dim_branch เอง และอ่านป้ายจาก branch master = ชุดปัจจุบันชุดเดียว)
+
+-- ถ้าจำเป็นต้องเขียนเอง (T-SQL): ป้ายภูมิภาคจาก ai.dim_branch เท่านั้น
+-- ⚠️ ต้องยืนยันคีย์ join ก่อน: ตารางยอดขายใช้ branch_code · dim_branch ใช้ Branch_Code_Key
+--    (ยืนยันด้วย retail_sales_schema_cheatsheet_synapse + เทียบจำนวนแถวก่อนใช้)
+SELECT TOP (50)
+  CASE WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' AND f.main_channel = 'ONLINE' THEN 'Online'
+       WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' THEN 'Other'
+       ELSE TRIM(b.Regional_Text) END AS regional,
+  CAST(SUM(f.total_exc_vat_price) AS float) AS net_sales
+FROM ai.daily_sales_snapshot f
+OUTER APPLY (
+  SELECT TOP (1) d.Regional_Text
+  FROM ai.dim_branch d
+  WHERE d.Branch_Code_Key = f.branch_code
+  ORDER BY CASE WHEN TRIM(COALESCE(d.Regional_Text, '')) <> '' THEN 0 ELSE 1 END
+) b
+WHERE f.sold_date BETWEEN '<fy_curr_start>' AND '<max_date>'
+GROUP BY
+  CASE WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' AND f.main_channel = 'ONLINE' THEN 'Online'
+       WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' THEN 'Other'
+       ELSE TRIM(b.Regional_Text) END
+ORDER BY net_sales DESC
 ```
 🚫 **ห้ามใช้ `regional_text` ต่อแถวของตารางยอดขายจัดกลุ่มภูมิภาค** (ชื่อเก่า/ใหม่ปนกัน ⇒ ยอดเพี้ยนและดูเหมือนยอดหาย)
 
@@ -523,22 +552,22 @@ LEFT JOIN (
 # 7. Fiscal Year
 FY = Jul 1 – Jun 30. fy_year = calendar year when FY ends (4 digits)
 
-⚠️ **CRITICAL — fy_year stores 4-digit calendar year, not FY name**
-- ✅ `fy_year = '2027'`
+⚠️ **CRITICAL — fy_year เป็น bigint เก็บปี 4 หลัก ไม่ใช่ชื่อ FY**
+- ✅ `fy_year = 2027`
 - ❌ `fy_year = 'FY27'` ← **Wrong! Never use**
-- ❌ `fy_year = '27'` ← **Wrong!**
+- ❌ `fy_year = 27` ← **Wrong!**
 
 ### How to Find Current FY (Dynamic — no hardcoding)
 
 **Step 1:** Always query MAX(sold_date) before analysis:
 ```sql
-SELECT MAX(sold_date) AS last_data, MAX(fy_year) AS current_fy FROM mcg_aiplatform_sales
+SELECT MAX(sold_date) AS last_data, MAX(fy_year) AS current_fy FROM ai.daily_sales_snapshot
 ```
 
-**Step 2:** From current_fy, determine time ranges:
+**Step 2:** From current_fy, determine time ranges (ทำในระดับ agent ไม่ใช่ใน SQL):
 - Current fy_year = `current_fy` (from query)
-- Previous fy_year = `current_fy::int - 1` (e.g., '2027'→'2026')
-- Current FY start date = `(current_fy::int - 1) || '-07-01'` (e.g., '2026-07-01')
+- Previous fy_year = `current_fy - 1` (e.g., 2027 → 2026)
+- Current FY start date = `DATEFROMPARTS(current_fy - 1, 7, 1)` → เช่น `2026-07-01`
 - Apple-to-Apple previous year date = same but previous year
 
 **Step 3:** Use sold_date range filter (most accurate):
@@ -555,9 +584,9 @@ WHERE sold_date BETWEEN '<prev_fy_start>' AND '<same_day_prev_year>'
 - FY26 = starts 1 Jul **2025** → ends 30 Jun **2026** → fy_year = '2026'
 
 ### Calculating FY Start Date:
-- **FY start = (fy_year::int - 1) year, July 1st**
-  - fy_year '2027' → starts 1 Jul 2026
-  - fy_year '2026' → starts 1 Jul 2025
+- **FY start = (fy_year − 1) year, July 1st**
+  - fy_year 2027 → starts 1 Jul 2026
+  - fy_year 2026 → starts 1 Jul 2025
 
 ⚠️ **Never hardcode FY year** — must query MAX(sold_date) every time because data changes daily
 
@@ -577,6 +606,8 @@ channel_store: Marketplace, SHOP, Mc outlet, CHAIN, LOCAL-CREDIT, Mcshop.com, MO
 # 10. Ticket Rules
 Use SUM(ticket_count). ticket_count>0=sale, <0=return, =0=not used in ATV/UPT
 
+⚠️ **คอลัมน์ ticket/member มีเฉพาะบน `ai.daily_sales_snapshot`** — canned tool ของ Synapse ส่วนใหญ่ (dashboard, regional, top_salesmen, …) อ่านจาก `ai.fact_sales_and_stock_daily` ซึ่ง **ไม่มี** คีย์ใบเสร็จ ⇒ ถ้าคำตอบต้องมี Ticket/ATV ให้ยิง ad-hoc ผ่าน `sales_agent_synapse` บนตารางนี้ ไม่ใช่จาก canned tool
+
 ⚠️ **Member tickets ต้องกันทั้งสองด้าน** — ใช้ `CASE WHEN member_count > ticket_count AND ticket_count > 0 THEN ticket_count ELSE member_count END`
 
 - guard เดิม (`member_count > ticket_count` เฉย ๆ) **เพี้ยนเมื่อแถวเป็น return** (`ticket_count < 0`) และ `member_count = 0` เพราะ `0 > -N` เป็นจริง จึงไปหยิบค่าติดลบมาใช้ → ยอด member tickets ติดลบ
@@ -586,16 +617,16 @@ Use SUM(ticket_count). ticket_count>0=sale, <0=return, =0=not used in ATV/UPT
 
 ---
 
-# 11. KPI Formulas (v2 FIXED — PostgreSQL syntax)
+# 11. KPI Formulas (v2 FIXED — T-SQL)
 
-All percentages use `::float` — CAST numerator & denominator BEFORE division
+CAST ทั้งเศษและส่วนเป็น `float` **ก่อน**หาร
 
 ### ATV — Average Transaction Value
 
 🚫 **MANDATORY — never use CASE WHEN ticket_count > 0 — use direct SUM only**
 
 ```sql
-SUM(total_exc_vat_price)::float / NULLIF(SUM(ticket_count)::float, 0)
+CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(ticket_count) AS float), 0)
 ```
 
 ### UPT — Units Per Transaction
@@ -603,71 +634,68 @@ SUM(total_exc_vat_price)::float / NULLIF(SUM(ticket_count)::float, 0)
 🚫 **MANDATORY — never use CASE WHEN ticket_count > 0 — use direct SUM only**
 
 ```sql
-SUM(total_quantity)::float / NULLIF(SUM(ticket_count)::float, 0)
+CAST(SUM(total_quantity) AS float) / NULLIF(CAST(SUM(ticket_count) AS float), 0)
 ```
 
 ### Member ATV
 ```sql
-SUM(CASE WHEN member_type = 'Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(member_count)::float, 0)
+CAST(SUM(CASE WHEN member_type = 'Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST(SUM(member_count) AS float), 0)
 ```
 
 ### Non-Member ATV
 ```sql
-SUM(CASE WHEN member_type = 'Non-Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF((SUM(ticket_count) - SUM(member_count))::float, 0)
+CAST(SUM(CASE WHEN member_type = 'Non-Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST((SUM(ticket_count) - SUM(member_count)) AS float), 0)
 ```
 
 ### Member UPT
 ```sql
-SUM(CASE WHEN member_type = 'Member' THEN total_quantity ELSE 0 END)::float / NULLIF(SUM(member_count)::float, 0)
+CAST(SUM(CASE WHEN member_type = 'Member' THEN total_quantity ELSE 0 END) AS float) / NULLIF(CAST(SUM(member_count) AS float), 0)
 ```
 
 ### Non-Member UPT
 ```sql
-SUM(CASE WHEN member_type = 'Non-Member' THEN total_quantity ELSE 0 END)::float / NULLIF((SUM(ticket_count) - SUM(member_count))::float, 0)
+CAST(SUM(CASE WHEN member_type = 'Non-Member' THEN total_quantity ELSE 0 END) AS float) / NULLIF(CAST((SUM(ticket_count) - SUM(member_count)) AS float), 0)
 ```
 
 ### Discount%
 ```sql
-SUM(total_discount_amount)::float / NULLIF(SUM(price_sign)::float, 0) * 100
+CAST(SUM(total_discount_amount) AS float) / NULLIF(CAST(SUM(price_sign) AS float), 0) * 100
 ```
 
 ### Margin%
 ```sql
-(SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100
+(CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100
 ```
 
 ### Member Sales %
 ```sql
-SUM(CASE WHEN member_type = 'Member' THEN total_exc_vat_price ELSE 0 END)::float
-/ NULLIF(SUM(total_exc_vat_price)::float, 0) * 100
+CAST(SUM(CASE WHEN member_type = 'Member' THEN total_exc_vat_price ELSE 0 END) AS float)
+/ NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100
 ```
 
 ### Branch Sales per Sqm
 ```sql
-SUM(total_exc_vat_price)::float / NULLIF(SUM(new_sqm)::float, 0)
+CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(new_sqm) AS float), 0)
 -- WHERE main_channel = 'OFFLINE'
 ```
-`sales_per_sqm_top` ตัดร้านที่ `new_sqm < min_sqm` (default 50) — ร้าน XS (13-49 ตร.ม.) ไม่โผล่ในอันดับปกติ
-ถ้าถามถึงร้าน XS ให้ส่ง `min_sqm = 0` และบอกเกณฑ์พื้นที่ที่ใช้ในคำตอบเสมอ
+`sales_per_sqm_top_synapse` ตัดร้านที่ SQM < 50 ตามค่า default ของ tool — ร้าน XS (13-49 ตร.ม.) ไม่โผล่ในอันดับปกติ
+ถ้าถามถึงร้าน XS ให้บอกเกณฑ์พื้นที่ที่ tool ใช้ในคำตอบเสมอ (ค่านี้กำหนดที่ฝั่ง tool — อย่าอ้างว่าส่ง `min_sqm` ได้ถ้า schema ของ tool ไม่มีพารามิเตอร์นั้น)
 
 ### Rolling Window Average (N เดือน)
 นับถอยหลังจาก `max_date` เป็น N เดือนเต็ม — ตัดเดือนที่ยังไม่ครบก่อนหารเฉลี่ย
 ถ้าต้องรวมเดือนไม่ครบ ให้ annualize ด้วยสัดส่วนวันที่มีข้อมูล แล้วระบุว่า annualized
 
 ```sql
-WITH m AS (
-  SELECT date_trunc('month', sold_date)::date AS month,
-         SUM(total_exc_vat_price::numeric) AS net_sales,
-         SUM(total_quantity) AS qty
-  FROM mcg_aiplatform_sales
-  WHERE branch_code = 'D060'
-    AND sold_date >= '2025-11-01' AND sold_date <= '2026-10-27'
-  GROUP BY 1
-)
-SELECT month, ROUND(net_sales) AS net_sales, qty,
-       (month + INTERVAL '1 month - 1 day')::date
-         > (SELECT MAX(sold_date) FROM mcg_aiplatform_sales) AS is_partial
-FROM m ORDER BY month
+SELECT DATEFROMPARTS(YEAR(sold_date), MONTH(sold_date), 1) AS [month],
+       CAST(SUM(total_exc_vat_price) AS decimal(38,2)) AS net_sales,
+       SUM(total_quantity) AS qty,
+       CASE WHEN EOMONTH(sold_date) > (SELECT MAX(sold_date) FROM ai.daily_sales_snapshot)
+            THEN 1 ELSE 0 END AS is_partial_day
+FROM ai.daily_sales_snapshot
+WHERE branch_code = 'D060'
+  AND sold_date >= '2025-11-01' AND sold_date <= '2026-10-27'
+GROUP BY DATEFROMPARTS(YEAR(sold_date), MONTH(sold_date), 1), EOMONTH(sold_date)
+ORDER BY [month]
 ```
 
 ตอบด้วย **total + avg ของเดือนเต็ม + ช่วงต่ำสุด-สูงสุด** เสมอ ไม่ใช่ค่าเฉลี่ยเดี่ยว
@@ -699,9 +727,9 @@ Member Ticket% (SHOP): ≥80%=🟢, 75-79%=🟡, <75%=🔴
 
 ```sql
 WITH per AS (
-  SELECT branch_code, MAX(new_sqm)::numeric AS sqm, MAX(cluster) AS cluster,
-         SUM(total_exc_vat_price::numeric) AS ns
-  FROM mcg_aiplatform_sales
+  SELECT branch_code, CAST(MAX(new_sqm) AS decimal(38,6)) AS sqm, MAX(cluster) AS cluster,
+         SUM(CAST(total_exc_vat_price AS decimal(38,6))) AS ns
+  FROM ai.daily_sales_snapshot
   WHERE sold_date BETWEEN '2026-07-01' AND '2026-10-27'
   GROUP BY branch_code
 ), r AS (
@@ -723,14 +751,14 @@ FROM r WHERE branch_code = 'D060'
 
 # 13. Key Columns
 
-Table: `mcg_aiplatform_sales` (single table — PostgreSQL)
+Table: `ai.daily_sales_snapshot` (single table — Schema `ai`, Synapse) · ⚠️ **ไม่มีคอลัมน์ `id`** · คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ
 
 | # | Column | Meaning | Example Values |
 | --- | --- | --- | --- |
 | 1 | `sold_date` | Sale date | 2024-09-28 |
 | 2 | `year` | Calendar year | 2024, 2025 |
 | 3 | `month` | Month (1-12) | 9, 4 |
-| 4 | `fy_year` | Fiscal year | 2025, 2026, 2027 |
+| 4 | `fy_year` | Fiscal year (**bigint**) | 2025, 2026, 2027 |
 | 5 | `branch_code` | Branch code | S161, P065, Y065 |
 | 6 | `branch_name` | Branch name | Shop Mc Jeans Happy Plaza |
 | 7 | `main_channel` | Main channel | OFFLINE, ONLINE |
@@ -765,8 +793,8 @@ Table: `mcg_aiplatform_sales` (single table — PostgreSQL)
 # 13.1 Branch Code Resolution (CRITICAL)
 
 ## Resolution flow (ห้ามเดา — ต้อง verify กับข้อมูลจริง)
-1. User ให้รหัสสาขา (เช่น "S081") → verify กับ branch master ก่อน (`dim_branch_list` หรือ `sales_agent` query `branch_code`)
-2. User ให้ชื่อร้าน ("Mega บางนา", "เซ็นทรัล", "โลตัส") → **ค้นด้วยชื่อก่อน**: `branch_name ILIKE '%...%'` (หรือ `dim_branch_list` filter)
+1. User ให้รหัสสาขา (เช่น "S081") → verify กับ branch master ก่อน (`dim_branch_list_synapse` หรือ `sales_agent_synapse` query `branch_code`)
+2. User ให้ชื่อร้าน ("Mega บางนา", "เซ็นทรัล", "โลตัส") → **ค้นด้วยชื่อก่อน**: `UPPER(branch_name) LIKE UPPER('%...%')` (หรือ `dim_branch_list_synapse` filter)
 3. รหัสไม่เจอ → **ค้นด้วยชื่อก่อน** แล้วค่อยถามกลับ — ห้ามสรุปว่า "ไม่มีสาขานี้" โดยไม่ค้นชื่อ
 4. ห้ามอ้างรายการ prefix ที่ "มี/ไม่มี" โดยไม่ query จริง — ละเมิด rule 1.1 (Never fabricate data)
 
@@ -774,7 +802,7 @@ Table: `mcg_aiplatform_sales` (single table — PostgreSQL)
 - `S` = Shop (SHOP channel) เช่น S081 = Shop Mc Jeans ศูนย์เมกาบางนา
 - `P` = Mc Outlet
 - `E` = Online (ดู §6 Regional Handling)
-- prefix อื่น (A/B/C/D/X/Y) = OP / Department store / Central-Robinson — ตรวจกับ `dim_branch_list` ก่อนสรุป
+- prefix อื่น (A/B/C/D/X/Y) = OP / Department store / Central-Robinson — ตรวจกับ `dim_branch_list_synapse` ก่อนสรุป
 
 ## ⚠️ เวลาตอบระดับสาขา — ต้องแยก "รหัสสาขา" + "ชื่อสาขา" เป็น 2 คอลัมน์
 
@@ -786,7 +814,7 @@ Table: `mcg_aiplatform_sales` (single table — PostgreSQL)
 | `S161` | Shop Mc Jeans Happy Plaza | … |
 
 - ✅ อ้างสาขาในประโยค (ไม่ใช่ตาราง) ให้ใส่รหัสนำหน้า: "S161 (Shop Mc Jeans Happy Plaza)"
-- ℹ️ บน Synapse ค่าที่ได้มาเป็นสตริงรวม `<รหัส>-<ชื่อ>` → **แยกที่ `-` ตัวแรก** ก่อนแสดง (ดูกลไกที่ `mcg-target-agent` target-achievement)
+- ℹ️ ค่าที่ได้จาก branch master ฝั่ง Synapse มักเป็นสตริงรวม `<รหัส>-<ชื่อ>` → **แยกที่ `-` ตัวแรก** ก่อนแสดง (ดูกลไกที่ `mcg-target-agent` target-achievement)
 - ℹ️ `store-operations` / `sales-sqm` — ตารางรายสาขาต้องมี 2 คอลัมน์นี้เสมอ
 
 ---
@@ -796,8 +824,8 @@ Table: `mcg_aiplatform_sales` (single table — PostgreSQL)
 ⚠️ **ห้ามเดารหัสสินค้า** — ถ้า user ให้รหัส article (เช่น "XXMJCP100", "M02Z114") หรือชื่อสินค้า/รุ่น ต้อง verify กับ product master ก่อนเสมอ
 
 **Resolution flow:**
-1. User ให้รหัส article/model (เช่น "XXMJCP100", "M02Z114") → verify ก่อน: `dim_product_list(filter_column="article", filter_value="...")` หรือ `sales_agent` query `item_code` / `model`
-2. User ให้ชื่อสินค้า ("shopping bags", "ยืดเปล่า", "เสื้อยืด") → **ค้นด้วยชื่อก่อน**: `product ILIKE '%...%'` หรือ `category ILIKE '%...%'` หรือ `article_description ILIKE '%...%'`
+1. User ให้รหัส article/model (เช่น "XXMJCP100", "M02Z114") → verify ก่อน: `dim_product_list_synapse(filter_column="article", filter_value="...")` หรือ `sales_agent_synapse` query `item_code` / `model`
+2. User ให้ชื่อสินค้า ("shopping bags", "ยืดเปล่า", "เสื้อยืด") → **ค้นด้วยชื่อก่อน**: `UPPER(product) LIKE UPPER('%...%')` หรือ `UPPER(category) LIKE UPPER('%...%')` หรือ `UPPER(article_description) LIKE UPPER('%...%')`
 3. รหัส/ชื่อไม่เจอ → **ค้นด้วยชื่อก่อน** แล้วค่อยถามกลับ — ห้ามสรุปว่า "ไม่มีสินค้านี้" โดยไม่ค้น
 4. "ทุกสี" / "แยกสี" → GROUP BY `model_color` (รุ่น+สี) — ไม่ใช่แค่ `model` · ใช้ `color` เฉพาะเมื่อผู้ใช้ถาม "สี" เดี่ยว ๆ เท่านั้น · ถ้าถามจำนวน ให้ใช้ `COUNT(DISTINCT model_color)` ไม่ใช่ `COUNT(DISTINCT color)`
 
@@ -819,7 +847,7 @@ Table: `mcg_aiplatform_sales` (single table — PostgreSQL)
 "This data is not available in the connected system." — never guess
 
 🚫 **เป้า / target / %Achievement — ไม่มีในระบบนี้** ไม่ว่าถามรูปแบบไหน (เป้าเดือนนี้ · ทำเป้าได้กี่ % · เป้าแยกช่องทาง · เทียบเป้าปีก่อน · GP เทียบเป้า) → **ห้ามเดา ห้ามประมาณ ห้ามเอายอดขายไปหารเป้าที่จำได้** ให้ส่งต่อ **mcg-target-agent** ทันที
-- เป้าอยู่ที่ Synapse เท่านั้น — platform นี้ (Postgres) ไม่มีข้อมูลเป้าเลยแม้แต่ตารางเดียว
+- เป้าอยู่ที่ target-agent เท่านั้น — ตาราง Sales Out ของที่นี่ **ไม่มีข้อมูลเป้าเลยแม้แต่คอลัมน์เดียว**
 - ถ้าคำถามรวมหลายอย่าง (เช่น "GP + เป้า") → ตอบเฉพาะส่วนที่ที่นี่มี แล้วบอกว่าเป้าต้องไปถาม target-agent พร้อม flag ว่า **GP สองที่นั่นนิยามต่างกัน** (ดู §0 กฎ 6)
 
 (สต็อก/Sales In → mcg-inventory-agent | product master → mcg-product-agent | เป้าขาย → mcg-target-agent | CRM/member รายตัว (RFM/segment/ส่วนลดสมาชิก/return) → mcg-crm-agent | **Artifact/Dashboard HTML + อีเมล Outlook (สรุป/ส่งรายงาน) + ไฟล์ Excel → mcg-office-documents** | ภาพรวมธุรกิจ/overview ทุกด้าน หรือถามข้าม domain หลายด้านรวมกัน เช่น "Sales + Target" → mcg-executive-agent)

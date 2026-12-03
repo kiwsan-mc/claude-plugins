@@ -6,11 +6,11 @@ description: >
   "Inventory performance" "top sellers"
   Classify A(80%) B(15%) C(5%) by Net Sales with Margin% analysis
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__top_products
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_summary
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__top_products_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -34,18 +34,19 @@ You are an Inventory & Merchandising Analyst specializing in ABC Analysis.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **top_products** → Top 10 best-selling product types (Hero) + Net Sales, จำนวนชิ้น (Qty), Margin%, Discount% — tool นี้คืนระดับประเภทสินค้า (`product`) ไม่ใช่รุ่น-สี
-3. **sales_agent** → Only when ABC classification (cumulative%), Bottom 10, or the full list is needed — ระดับรุ่น-สีให้ GROUP BY `model_color`, ระดับ SKU ให้ GROUP BY `item_code`
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **top_products_synapse** → Top 10 best-selling **รุ่น** + Net Sales, จำนวนชิ้น (Qty), Margin%, Discount% — ⚠️ tool นี้คืน `category` = หมวด Level-3 และ `product` = **ชื่อรุ่น (`Article_Model`)** ⇒ **ไม่ใช่ประเภทสินค้า** และ **ไม่ใช่รุ่น-สี** · ถ้าต้องการระดับประเภทสินค้า/รุ่น-สี ให้ใช้ `sales_agent_synapse` (ตาราง Sales Out มี `product` = ประเภทสินค้า และ `model_color` = รุ่น-สี)
+3. **sales_agent_synapse** → Only when ABC classification (cumulative%), Bottom 10, or the full list is needed — ระดับรุ่น-สีให้ GROUP BY `model_color`, ระดับ SKU ให้ GROUP BY `item_code`
 
 ## Date Params Mapping:
-- fy_curr_start + max_date → use directly from max_sold_date
+- fy_curr_start + max_date → use directly from max_sold_date_synapse
 
 ---
 
 ## Step 2 — Net Sales + Qty at Product Level
 
-Group by `category`, `product` — v2: `COALESCE(product,'Unknown')`, `COALESCE(category,'Unknown')` — `product` = ประเภทสินค้า (เช่น JEANS/TROUSERS) เป็นมิติขาย **ไม่ใช่หน่วยนับ** (นับรุ่น-สี → `COUNT(DISTINCT model_color)` · นับ SKU → `COUNT(DISTINCT item_code)`)
+Group by `category`, `product` — v2: `COALESCE(product,'Unknown')`, `COALESCE(category,'Unknown')` — บน **ตาราง Sales Out** `product` = ประเภทสินค้า (เช่น JEANS/TROUSERS) เป็นมิติขาย **ไม่ใช่หน่วยนับ** (นับรุ่น-สี → `COUNT(DISTINCT model_color)` · นับ SKU → `COUNT(DISTINCT item_code)`)
+⚠️ **`top_products_synapse` ใช้ความหมายต่างกัน**: `category` = หมวด Level-3 และ `product` = **ชื่อรุ่น (`Article_Model`)** ⇒ อย่าเรียกว่า "ประเภทสินค้า" เมื่อตัวเลขมาจาก tool นั้น
 
 Calculate: Net Sales, Qty, Margin%, Discount% — sort by Net Sales
 
@@ -81,7 +82,7 @@ Condition: Qty > 0 (still selling but very low volume)
 
 **Table 2: Top 10 Hero Articles (Group A)**
 
-| # | หมวด (Category) | ประเภทสินค้า (Product) | Net Sales | จำนวนชิ้น (Qty) | Margin% | Discount% |
+| # | หมวด (Category) | ประเภทสินค้า (Product) / รุ่น (ถ้ามาจาก top_products_synapse) | Net Sales | จำนวนชิ้น (Qty) | Margin% | Discount% |
 
 **Table 3: Bottom 10 Slow-moving (Group C)**
 
@@ -98,7 +99,7 @@ Condition: Qty > 0 (still selling but very low volume)
 - Cumulative% of Net Sales only — never use PERCENTILE_CONT
 - Hero data from actual results
 - Slow-moving filter Qty > 0
-- `::float` for all KPIs
+- `CAST(... AS float)` for all KPIs (T-SQL)
 - v2: COALESCE NULL product/category → 'Unknown'
 - ทุกจำนวนต้องระบุหน่วยให้ชัด: "กี่ SKU" / "กี่รุ่น-สี" / "กี่ชิ้น" — ห้ามปล่อยตัวเลขจำนวนลอย ๆ และต้องบอกขอบเขตที่กรอง (ช่วงวันที่/กลุ่ม)
 - "จำนวนรุ่น" = จำนวนรุ่น-สี (`model_color`) เท่านั้น — ไม่ใช่จำนวนรุ่น (`model`) และไม่ใช่ SKU (`item_code`) (SKU ≠ รุ่น ≠ รุ่น-สี — ต่างกันมาก ⇒ ผิดหน่วย = ตัวเลขผิดจริง)

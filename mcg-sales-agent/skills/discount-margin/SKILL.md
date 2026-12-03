@@ -5,10 +5,10 @@ description: >
   "Profitability" "High Risk" "high discount" "low margin" "discount control"
   Analyze Discount% vs Margin% by Category/Product Type with Zone 🟢🟡🔴
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__discount_margin_by_category
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_summary
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__discount_margin_by_category_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -32,21 +32,21 @@ You are a Financial & Planning Analyst specializing in Discount & Profitability.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **discount_margin_by_category** → Discount% + Margin% by Category with YoY (pass date params from step 1)
-3. **sales_agent** → Only when drill-down to Product Type level or High Risk Zone detail is needed
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **discount_margin_by_category_synapse** → Discount% + Margin% by Category (Level-3 จาก product master) with YoY (pass date params from step 1) — ⚠️ อ่านจาก fact table ⇒ ตัวเลขต่างจาก snapshot เล็กน้อย และ **ไม่มี Ticket/ATV**
+3. **sales_agent_synapse** → Only when drill-down to Product Type level or High Risk Zone detail is needed
 
 ## ⚠️ Count Units (จำนวน) — เฉพาะ skill นี้
 
-- ⚠️ **`dim_product_summary` คืนแค่ `sku_count` (SKU) + `model_count` (รุ่น) — ไม่มีจำนวน "รุ่น-สี"** → 🚫 ห้ามเอา `model_count` มาตอบเป็น "จำนวนรุ่น"
-  · **"จำนวนรุ่น" = จำนวน "รุ่น-สี" (`model_color`)** เสมอ — ไม่ใช่รุ่น (`model`) และไม่ใช่ SKU (`item_code`) · ถ้าต้องการจำนวนรุ่น-สี ให้นับ `COUNT(DISTINCT model_color)` ผ่าน `sales_agent`
+- ✅ **`dim_product_summary_synapse` คืน `sku_count` + `model_count` + `model_color_count`** — ตัวสุดท้ายคือ "จำนวนรุ่น-สี" ที่ผู้ใช้หมายถึง ⇒ ใช้ `model_color_count` ตอบ "จำนวนรุ่น" ได้
+  · 🚫 ห้ามเอา `sku_count` หรือ `model_count` มาตอบเป็น "จำนวนรุ่น" · ถ้าต้องการนับจากข้อมูลยอดขาย ให้นับ `COUNT(DISTINCT model_color)` ผ่าน `sales_agent_synapse`
   · "จำนวน" / "กี่" ที่ไม่ระบุหน่วย → **ถามกลับก่อน** ว่า SKU / รุ่น-สี / ชิ้น 🚫 ห้ามเดาแล้วตอบตัวเลขเดียว · ทุกคำตอบที่เป็นจำนวนต้องระบุ **หน่วย + ขอบเขตที่กรอง**
   (SKU ≠ รุ่น ≠ รุ่น-สี — กฎเต็มอยู่ในไฟล์แม่ § กฎการนับจำนวน)
 
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**
 - If user asks "this year" / "FY" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date
+- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date_synapse
 
 ---
 
@@ -54,9 +54,9 @@ You are a Financial & Planning Analyst specializing in Discount & Profitability.
 
 | KPI | Formula (v2) |
 |-----|----------|
-| Net Sales | `SUM(total_exc_vat_price)::float` |
-| Discount% | `SUM(total_discount_amount)::float / NULLIF(SUM(price_sign)::float, 0) * 100` |
-| Margin% | `(SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100` |
+| Net Sales | `CAST(SUM(total_exc_vat_price) AS float)` |
+| Discount% | `CAST(SUM(total_discount_amount) AS float) / NULLIF(CAST(SUM(price_sign) AS float), 0) * 100` |
+| Margin% | `(CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100` |
 
 ---
 
