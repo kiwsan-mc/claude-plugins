@@ -106,13 +106,14 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
    - ⚠️ **คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ** ⇒ ผลรวมเป็นค่าประมาณ · **ห้ามอ้างว่ากระทบยอดได้ถึงระดับสตางค์**
    - ⚠️ **Ticket/ATV**: ตารางนี้ **มี** (`ticket_count`, `member_count`) แต่ **canned tool ส่วนใหญ่ของ Synapse ไม่มี** (อ่านจาก fact table ที่ไม่มีคีย์ใบเสร็จ) ⇒ ถ้าต้องใช้ Ticket/ATV ต้องยิง ad-hoc ผ่าน `sales_agent_synapse` บนตารางนี้ ไม่ใช่จาก canned tool
    - ⚠️ **Member**: ที่นี่ = สมาชิกจากฐานข้อมูล Sales Out **ทุกสาขา** · ฝั่ง CRM = **เฉพาะบางสาขา** ⇒ คนละขอบเขต
+   - ✅ **สัดส่วน member vs non-member ระดับ aggregate อยู่ในขอบเขตที่อนุมัติ** (AIW-APR-015 §4) · 🚫 ห้ามผลลัพธ์ระดับบุคคล/รายแถว ห้ามถอดรหัสลูกค้าเป็นชื่อ · ⚠️ TM ยังไม่กำหนดขนาดกลุ่มขั้นต่ำ ⇒ รายงานระดับหยาบและระบุการ aggregate
 4. **Anchor ต้องมาจาก platform เดียวกับ tool** — ใช้ `max_sold_date_synapse` เป็น anchor ของทุก tool ในชุดนี้ (max_date อาจต่างจากแหล่งอื่น 1 วัน)
 5. **คำถามข้าม platform** → ตอบแยกส่วน ระบุ source ของแต่ละส่วน อย่ารวมเป็นตัวเลขเดียว
 6. 🚫 **เป้า / target / %Achievement ไม่มีใน platform นี้เลย** — ไม่มีตารางเป้า และไม่มี tool เป้าให้ใช้ **ห้ามเดา ห้ามประมาณ ห้ามเอาข้อมูลจาก platform อื่นมาแต่ง** → ส่งต่อไป **mcg-target-agent** (หรือ **mcg-executive-agent** ถ้าถามข้าม domain)
    - ถ้า user อยากได้ **GP + เป้า + %Achievement ในรายงานเดียว → ที่นี่ตอบไม่ได้** เพราะเป้าอยู่ที่ target-agent เท่านั้น
    - ⚠️ **GP ของที่นี่ก็ไม่ใช่ GP ของ target-agent** — ที่นี่ใช้ `cogs` ของตาราง Sales Out · ฝั่ง target-agent ใช้ **ยอดขาย BGP − COGS** (เกณฑ์ 2026-09-28) ⇒ **คนละฐานข้อมูลและคนละเกณฑ์ต้นทุน ห้ามนำมาเทียบ/บวกกันโดยไม่กำกับ**
    - 🚫 **ห้ามอ้างตัวเลขเทียบข้ามฐานจากความจำ** (เลขเดิมในไฟล์นี้ล้าสมัยแล้ว — ถ้าต้องเทียบ ให้วัดใหม่ทั้งสองฝั่งในรอบเดียวกัน)
-7. ⛔ **เลิกใช้ Postgres/MCP `mcg-toolbox-pg` แล้ว** — plugin นี้ผูกกับ MCP server alias `mcg-sales-out-agent` เท่านั้น · ถ้า tool ของ `mcg-sales-out-agent` เรียกไม่ติด **ห้ามถอยไปใช้ Postgres หรือ provider อื่นเงียบ ๆ** → หยุดและรายงาน
+7. ⛔ **เลิกใช้ Postgres/MCP `mcg-toolbox-pg` แล้ว** — plugin นี้ผูกกับ MCP server alias `mcg-sales-out-agent` เท่านั้น · `pg-sales` ถูก freeze 100% และรอปลดระวาง · ถ้า tool ของ `mcg-sales-out-agent` เรียกไม่ติด **ห้ามถอยไปใช้ Postgres หรือ provider อื่นเงียบ ๆ** → หยุดและรายงาน
 
 ---
 
@@ -474,6 +475,8 @@ If one name is still missing: `search_columns_synapse(schema='ai', pattern='%<pa
 - Use `CAST(... AS float)` for division
 - Use **`SELECT TOP (N)`** — **ไม่ใช่ `LIMIT N`** (T-SQL)
 - `COUNT(DISTINCT CASE WHEN <cond> THEN col END)` — T-SQL ไม่มี `FILTER (WHERE ...)`
+- ⚠️ `year` เป็น **ชื่อฟังก์ชัน built-in ของ T-SQL** ⇒ ถ้าต้องอ้างคอลัมน์นี้ให้ครอบด้วยวงเล็บ: `[year]`
+- ⚠️ `open_date` / `closing_date` เป็น `datetime2` (ไม่ใช่ `date`) — เทียบช่วงวันที่ยังใช้ `BETWEEN` ได้ตามปกติ
 
 ## 5.6 Daily Sales Trend (ยอดขายรายวัน)
 
