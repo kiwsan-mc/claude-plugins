@@ -71,11 +71,12 @@ You are a Data Analyst specializing in store-level member penetration and ticket
 3. **sales_agent_synapse** → ตารางรายสาขา (ตัวหลักของ skill นี้) — group by สาขา · ⚠️ **ไม่มี canned tool สำหรับ member** (tูลเดิม `member_vs_nonmember` ไม่มีคู่บน Synapse) การนับยอดหัวตารางทำด้วย SQL เดียวกัน
 4. **dim_branch_list_synapse** → เติมชื่อสาขา/ภูมิภาค/ช่องทาง เมื่อต้องแสดงมิติประกอบ
 
-## ⛔ Governance gate — อ่านก่อนตอบคำถาม member รายสาขา (CRITICAL)
-`ai.daily_sales_snapshot` เป็นข้อมูล **Restricted** และ Technology Manager **ยังไม่กำหนด k-anonymity threshold** (AIW-APR-015 C1–C7 ยังไม่ครบ)
-- 🚫 **ห้ามสร้าง member split (รวมตารางรายสาขา) จากตารางนี้** จนกว่า threshold จะถูกบันทึกใน exception record · 🚫 ห้ามส่งออกแถวระดับบุคคล
-- ✅ **ทางที่ได้รับอนุญาตสำหรับงาน member รายสาขา/รายช่องทาง** คือ **`mcg-crm-agent`** (`member_by_channel_synapse`, `member_kpi_overview_synapse`, …) ซึ่งอ่าน `ai.poc_fact_sales_with_crm`
-- ⇒ ถ้า gate ยังปิด: บอกผู้ใช้ตามจริงแล้ว route ไป `mcg-crm-agent` · ตารางยอดขายล้วน (ไม่แยก member) ยังใช้ skill อื่นได้ตามปกติ
+## ⛔ Governance — ขอบเขตที่ได้รับอนุมัติ (AIW-APR-015, TM approved 2026-12-02)
+`ai.daily_sales_snapshot` เป็นข้อมูล **Restricted** ที่ TM อนุมัติให้ A10 อ่านผ่าน `sales_agent_synapse` แบบ read-only
+- ✅ **อยู่ในขอบเขต:** ผลงานระดับสาขา + **สัดส่วน member vs non-member** ระดับ aggregate (เป็น purpose ที่ระบุไว้ใน approval §4)
+- 🚫 **นอกขอบเขต:** ระบุตัวตนสมาชิกรายคน · ถอดรหัส `customer`/รหัสพนักงานเป็นชื่อ · ส่งออกรายแถว · ส่งออกนอกระบบ
+- ⚠️ **TM ยังไม่กำหนดขนาดกลุ่มขั้นต่ำ (aggregation threshold)** ⇒ ตารางรายสาขาที่แสดง member% **ต้องระบุว่าเป็นการ aggregate ระดับสาขา** และไม่แสดงเซลล์ที่เล็กพอจะชี้ตัวคน · ถ้าสาขาใดมีฐานใบเสร็จเล็กมาก ให้รวมกลุ่มหรือตัดออกพร้อมบอกเหตุ
+- ℹ️ งาน CRM เชิงลึกรายคน → **`mcg-crm-agent`** (คนละตาราง คนละขอบเขตสาขา)
 
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**

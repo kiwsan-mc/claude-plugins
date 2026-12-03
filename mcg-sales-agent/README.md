@@ -8,6 +8,13 @@ MC Group Data Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v6.1.1** — แก้ member gate ให้ตรงกับ AIW-APR-015 ที่ TM อนุมัติแล้ว
+- **v6.1.1**: **สัดส่วน member vs non-member ระดับ aggregate อยู่ในขอบเขตที่อนุมัติ** — AIW-APR-015 §4 (TM approved 2026-12-02) ระบุ "member vs non-member share" เป็น purpose ที่อนุมัติ และ §8 ห้ามเฉพาะผลลัพธ์ **ระดับบุคคล** / การถอดรหัสลูกค้าเป็นชื่อ · v6.0.0–v6.1.0 เขียน gate ไว้เข้มเกินไป ("ห้ามสร้าง member split") ⇒ แก้ `member-analysis`, `member-by-branch`, `sales-dashboard`, และ §0 ของ `sales-agent` ให้ทำงานได้ตามขอบเขตจริง
+- **v6.1.1**: ⚠️ **TM ยังไม่กำหนดขนาดกลุ่มขั้นต่ำ (aggregation threshold)** — AIW-APR-015 §5 บันทึกเป็น `[MISSING]` (คำแนะนำของ A08 ที่ยังไม่ถูกรับ) ⇒ skill บังคับให้รายงานระดับหยาบ ระบุการ aggregate และห้ามเซลล์ที่ชี้ตัวคนได้ · ถ้าคำถามบังคับให้แยกย่อยจนเสี่ยง ให้ถามกลับหรือรวมกลุ่ม
+- **v6.1.1**: งาน CRM เชิงลึกรายคน (RFM/tier/ความถี่/ส่วนลดสมาชิก/return) ยัง route ไป **`mcg-crm-agent`** เหมือนเดิม — คนละตาราง (`ai.poc_fact_sales_with_crm`) และคนละขอบเขตสาขา
+- **v6.1.1**: ยืนยันรายชื่อคอลัมน์กับ `reports/architecture/64-sales-schema-parity-target-spec.md` (132 คอลัมน์) — `salesman`/`sales_manager`/`head_sales`/`standard_cost_adj` มีจริง · เติมหมายเหตุ `[year]` (ชื่อฟังก์ชัน built-in) และ `open_date`/`closing_date` เป็น `datetime2`
+- **v6.1.1**: ⚠️ **เอกสารสองฉบับขัดกัน** — `ai-gateway/docs/data-catalog.md` ยังเขียนว่า "ห้าม member/regional split จนกว่าจะบันทึก threshold" ซึ่งเข้มกว่าตัวอนุมัติ · ฉบับนี้ยึด **ตัวอนุมัติ (AIW-APR-015)** เป็นหลัก · A08/A01 ควรปรับถ้อยคำใน catalog ให้ตรงกัน
+
 **v6.1.0** — เปลี่ยนชื่อ MCP server alias ของปลั๊กอินเป็น `mcg-sales-out-agent`
 - **v6.1.0**: MCP server alias ของปลั๊กอินเปลี่ยนจาก `synapse-sales` → **`mcg-sales-out-agent`** (endpoint และ key เดิม ไม่เปลี่ยน) เพื่อให้แยกออกจาก server `synapse-sales` ของ `mcg-executive-agent` ได้ใน host config · tool prefix เปลี่ยนเป็น `mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__*` · **ชื่อ tool ไม่เปลี่ยน** (`*_synapse` คงเดิม เช่น `sales_agent_synapse`, `max_sold_date_synapse`) · แหล่งข้อมูลยังเป็น **Synapse** (`ai.daily_sales_snapshot`) · SQL และ R1 member gate ไม่เปลี่ยน
 - **v6.1.0**: answer-guard รู้จัก alias ใหม่ `mcg-sales-out-agent` และยังจับชื่อเดิม `synapse-sales` (ทั้งคู่เป็นชื่อภายในที่ห้ามหลุดในคำตอบ) — เทสต์ 20 เคสผ่าน
