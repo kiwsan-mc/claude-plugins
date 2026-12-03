@@ -2,11 +2,24 @@
 
 MC Group Data Analyst Agent plugin for Claude Code / Cowork.
 
-ถามข้อมูลยอดขาย Retail/Fashion ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน MCP tools ของ `mcg-sales-out-agent` (Microsoft Synapse, ตาราง `ai.daily_sales_snapshot`).
+ถามข้อมูลยอดขาย Retail/Fashion ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน MCP tools ของ `mcg-sales-out-agent` (Microsoft Synapse) · **Sales Out = ตาราง fact รายวัน `ai.fact_sales_and_stock_daily`** (56 คอลัมน์) · `ai.daily_sales_snapshot` เป็นสำเนารูปร่างของ Postgres เดิม **ไม่ใช่ Sales Out**
 
 > 📌 **ศัพท์ MCG:** ยอดขาย = **"Sales Out"** (plugin นี้) · การสั่งซื้อเข้า/PO = **"Sales In"** → ใช้ `mcg-inventory-agent` (po-intake)
 
 ## Version
+
+**v6.2.0** — Sales Out ย้ายไปตาราง fact + reference docs + tool-name guard
+- **v6.2.0**: **Sales Out = `ai.fact_sales_and_stock_daily`** (TM ยืนยัน 2026-12-03) — 56 คอลัมน์ grain = `Date_Key` × `Article_Key` × `Branch_Code_Key` · freshness ล่าสุด **2026-12-02** (วัด 2026-12-03) · **`ai.daily_sales_snapshot` ไม่ใช่ Sales Out** — เก่ากว่า 1 วัน และ `cogs` เป็น NULL ทั้งเดือน พ.ย. 2026 ⇒ ห้ามใช้ตอบ ห้ามบวก/เทียบกัน
+- **v6.2.0**: **selling-row filter บังคับ** — `Total_Quantity IS NOT NULL AND Total_Quantity > 0` เพราะแถวที่ขายได้มีเพียง **1.06%** ของตาราง (พ.ย. 2026); แถวที่เหลือเป็น stock snapshot
+- **v6.2.0**: **`Gross` ไม่ใช่กำไร** — `Gross` = net + discount · กำไรคือ `Margin` = net − `Total_COGS` (ตรงถึงระดับสตางค์เมื่อตรวจ 2026-11-30)
+- **v6.2.0**: **stock aggregate แยก** — 33–34% ของแถวที่ขายได้ไม่มีสต็อกในแถวเดียวกัน ⇒ ห้าม join row-to-row; สต็อกโดยละเอียด → `mcg-inventory-agent`
+- **v6.2.0**: **routing** — ticket/ATV/UPT และ member vs non-member → `mcg-crm-agent` (Sales Out ไม่มีคีย์ใบเสร็จ/สมาชิก; `Total_Ticket` ไม่ใช่จำนวนใบเสร็จ) · เป้า → `mcg-target-agent` · สต็อก/PO → `mcg-inventory-agent`
+- **v6.2.0**: เพิ่ม `skills/sales-agent/references/` — `data-context.md` (10 ตาราง · grain · freshness · boundary · do-not-combine) · `columns/` (10 ไฟล์, 728 แถว จาก report 87) · `query-templates.md` (T-SQL ตามประเภทคำถาม + ตารางแปลงคอลัมน์เดิม) · `tool-table-map.md` (29 fixed tools) · `tool-name-map.md` (ชื่อ tool เดิม → ใหม่ จาก baseline `e275c01`)
+- **v6.2.0**: เพิ่ม `tool-name-guard/` — fixture `old_tool_names.json` สร้างจาก baseline `e275c01` + scanner + 21 เทสต์ · บังคับว่า **ไม่มีชื่อ tool เดิมใน `tools:` list หรือตัวอย่างการเรียก** (case ที่พบจริง: `max_sold_date` ต้องเป็น `max_sold_date_synapse`)
+- **v6.2.0**: `describe_table_synapse` **มีอยู่แต่พัง** — ห้ามใส่ใน `tools:` และห้ามเรียก
+- **v6.2.0**: ⚠️ **ยังไม่ได้ยิง query กับข้อมูลจริงในรอบนี้** — กฎและ template ตรวจด้วยการอ่านไฟล์ (static) + การนับคอลัมน์จาก report 87 เท่านั้น; freshness/population อ้าง report 86 (วัด 2026-12-03)
+- **v6.2.0**: ⚠️ **skill ลูกที่ยังไม่ถูกย้าย** — 13 skill ยังอ้าง `ai.daily_sales_snapshot` ใน SQL/คำอธิบาย (ดู Residuals ใน `reports/ops/20261203-mcg-sales-data-context.md`) · รอบนี้แก้เฉพาะ `sales-agent` + references + README/plugin.json
+
 
 **v6.1.1** — แก้ member gate ให้ตรงกับ AIW-APR-015 ที่ TM อนุมัติแล้ว
 - **v6.1.1**: **สัดส่วน member vs non-member ระดับ aggregate อยู่ในขอบเขตที่อนุมัติ** — AIW-APR-015 §4 (TM approved 2026-12-02) ระบุ "member vs non-member share" เป็น purpose ที่อนุมัติ และ §8 ห้ามเฉพาะผลลัพธ์ **ระดับบุคคล** / การถอดรหัสลูกค้าเป็นชื่อ · v6.0.0–v6.1.0 เขียน gate ไว้เข้มเกินไป ("ห้ามสร้าง member split") ⇒ แก้ `member-analysis`, `member-by-branch`, `sales-dashboard`, และ §0 ของ `sales-agent` ให้ทำงานได้ตามขอบเขตจริง
@@ -151,7 +164,9 @@ python -m unittest discover -s answer-guard/tests -v # 16 เคส
 
 ```
 skills/
-├── sales-agent/         ← SKILL.md หลัก (rules, SQL, KPIs, thresholds)
+├── sales-agent/
+│   ├── SKILL.md                     ← rules, SQL, KPIs, thresholds (Sales Out = fact table)
+│   └── references/                  ← data-context, columns/, query-templates, tool-table-map, tool-name-map
 ├── sales-dashboard/     ← #[[file:../sales-agent/SKILL.md]] + role prompt
 ├── sales-sqm/           ← #[[file:../sales-agent/SKILL.md]] + role prompt
 ├── discount-margin/     ← #[[file:../sales-agent/SKILL.md]] + role prompt
@@ -159,6 +174,9 @@ skills/
 ├── channel-regional/    ← #[[file:../sales-agent/SKILL.md]] + role prompt
 ├── collection-sales/    ← #[[file:../sales-agent/SKILL.md]] + role prompt (ข้ามแหล่ง: ข้อมูลสินค้า + Sales Out)
 └── abc-analysis/        ← #[[file:../sales-agent/SKILL.md]] + role prompt
+
+tool-name-guard/         ← old tool-name fixture (baseline e275c01) + scanner + tests
+answer-guard/            ← answer-term guard + Stop hook
 ```
 
 แต่ละ skill ย่อย include กฎหลักผ่าน `#[[file:...]]` — ไม่ซ้ำซ้อน แก้ที่เดียวมีผลทุก role.
@@ -167,7 +185,7 @@ skills/
 
 | Tool | Description |
 |------|-------------|
-| `sales_agent_synapse` | Execute read-only T-SQL SELECT บน 4 object: `ai.daily_sales_snapshot`, `ai.fact_sales_and_stock_daily`, `ai.dim_article`, `ai.dim_branch` (สูงสุด 1,000 แถว) |
+| `sales_agent_synapse` | Execute read-only T-SQL SELECT บน 4 object: `ai.fact_sales_and_stock_daily` (**Sales Out**), `ai.dim_article`, `ai.dim_branch`, และ `ai.daily_sales_snapshot` (allowlisted แต่ **ไม่ใช่ Sales Out** — ห้ามใช้ตอบ) · สูงสุด 1,000 แถว |
 | `retail_sales_schema_cheatsheet_synapse` | รายชื่อคอลัมน์ + ชนิดข้อมูลของทั้ง 4 object (เรียกครั้งเดียวต่อ conversation) |
 | `search_columns_synapse` | ค้นชื่อคอลัมน์ (`schema='ai'`, `pattern='%...%'`) |
 | `max_sold_date_synapse` | anchor วันที่ (max_date, month_start, fy_curr_start, fy_prev_start, same_day_prev) |
@@ -184,15 +202,38 @@ skills/
 ## Database
 
 - **Engine**: Microsoft Azure Synapse (schema `ai`)
-- **Table**: `ai.daily_sales_snapshot` — 132 คอลัมน์ (สำเนารูปร่างเดียวกับตาราง Sales Out เดิม)
-- **Classification**: Restricted — มีรหัสลูกค้า/พนักงานและข้อมูลประชากรสมาชิก · k-anonymity threshold ยังไม่กำหนด (AIW-APR-015 C1–C7)
-- **Connection**: MCP server alias **`mcg-sales-out-agent`** (ต้องตั้งค่าที่ระดับ host — ดู `reports/ops/20261203-mcg-sales-plugin-synapse-migration.md` § Alias rename) · alias นี้แยกจาก `synapse-sales` ของ `mcg-executive-agent` โดยใช้ endpoint และ key เดียวกัน
+- **Sales Out table**: `ai.fact_sales_and_stock_daily` — **56 คอลัมน์** · grain = `Date_Key` × `Article_Key` × `Branch_Code_Key` (unique on 2026-11-30) · freshness `MAX(Date_Key)` = **2026-12-02** (วัด 2026-12-03)
+- **Not Sales Out**: `ai.daily_sales_snapshot` — 132 คอลัมน์, Postgres-shaped mirror, `MAX(sold_date)` = 2026-12-01, `cogs` NULL for Nov 2026 · Restricted (AIW-APR-015) · **do not use to answer a Sales Out question**
+- **Dimensions**: `ai.dim_article` (66) joined on `Article_Key` · `ai.dim_branch` (143) joined on `Branch_Code_Key`
+- **Connection**: MCP server alias **`mcg-sales-out-agent`** — plugin-local alias; same endpoint/key as `synapse-sales` (used by `mcg-executive-agent`). Host config must map it, otherwise every tool resolves to nothing
 
 ### ข้อจำกัดของข้อมูล (ต้องกำกับเมื่อรายงาน)
-- COGS ต่างจากฝั่ง Postgres เดิม **~0.586%** · จำนวนแถวไม่เท่ากัน · วันล่าสุด **provisional**
-- คอลัมน์เงิน/ปริมาณเป็น `float` แบบประมาณ ⇒ **ห้ามอ้างการกระทบยอดถึงระดับสตางค์**
-- **ไม่มีคอลัมน์ `id`** · `fy_year` เป็น `bigint`
-- ตัวเลข **ไม่ใช่** ตัวเลขของ `ai.fact_sales_and_stock_daily` (คนละ object — ห้าม join/บวกกัน)
+- **Selling rows are 1.06% of the table** — every sales query carries `Total_Quantity IS NOT NULL AND Total_Quantity > 0`. Without it the aggregate describes a stock snapshot
+- **`Gross` = net + discount — not profit.** Profit is `Margin` = net − `Total_COGS`
+- **Stock is a separate aggregate** — 33–34% of selling rows have no stock on the same row; never join row-to-row
+- **No ticket/member key on the fact** — ticket, ATV, UPT and member split route to `mcg-crm-agent`; `Total_Ticket` tracks units almost 1:1 and is not a basket count
+- COGS shares the snapshot's cost basis, which differs from the retired Postgres table by **~0.586%** (Nov 2026) · latest day is **provisional** · no cent-level reconciliation claim
+- Money/quantity columns are `decimal`/`int` per the catalogue; `CAST(... AS float)` for division makes the result approximate
+
+## References
+
+`skills/sales-agent/references/` — loaded on demand, not inlined into the skill:
+
+| File | Contents |
+|---|---|
+| `data-context.md` | All 10 allowlisted tables: domain, owner agent, grain, freshness, key columns, allowed use, boundary, the do-not-combine rule, cross-source caveats |
+| `columns/<table>.md` | One file per table: ordinal, column, type, length, nullable — **10 files, 728 rows**, generated from report 87 (catalogue read 2026-12-03) |
+| `query-templates.md` | Every query template by question type (freshness, KPI, channel, regional, product, model/colour/size, salesman, sqm, discount/margin, YoY, stock, counts), with the selling-row filter, `Margin` definition, and a column migration map |
+| `tool-table-map.md` | Each `retail_sales_synapse_tools` tool → table(s) → metric/purpose → caveat |
+| `tool-name-map.md` | Pre-migration tool → current tool, derived from baseline `e275c01` |
+
+## Dashboard / skill naming
+
+The dashboard and every skill must call the **`*_synapse`** tool names through the plugin-local
+server prefix **`mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__`**; the old Postgres names
+(`max_sold_date`, `sales_agent`, `pg_describe_table`, …) no longer resolve. `describe_table_synapse`
+exists but is broken — do not call it. Guard: `python tool-name-guard/check_tool_names.py`
+(21 tests: `python -m unittest discover -s tool-name-guard/tests`).
 
 ## Usage
 
