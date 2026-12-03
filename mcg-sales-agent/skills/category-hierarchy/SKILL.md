@@ -5,11 +5,11 @@ description: >
   "sub brand" "Denim" "Fashion" "assortment mix" "category ratio"
   Analyze MCL hierarchy drill-down, product group performance
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__mcl_hierarchy
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_summary
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__mcl_hierarchy_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -33,35 +33,34 @@ You are a Category Manager specializing in assortment planning.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **mcl_hierarchy** → MCL Hierarchy drill-down (Level 1-4) + Net Sales, จำนวนชิ้น (Qty), จำนวน SKU, จำนวนรุ่น-สี (model_color) — "จำนวนรุ่น" = รุ่น-สี เท่านั้น
-3. **sales_agent** → Only when Product Group YoY, Sub Brand mix, or specific MCL filter is needed
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **mcl_hierarchy_synapse** → MCL Hierarchy drill-down (Level 1-4) + Net Sales, จำนวนชิ้น (Qty), จำนวน SKU, จำนวนรุ่น-สี (model_color) — "จำนวนรุ่น" = รุ่น-สี เท่านั้น
+3. **sales_agent_synapse** → Only when Product Group YoY, Sub Brand mix, or specific MCL filter is needed
 
 ## Date Params Mapping:
-- fy_curr_start + max_date → use directly from max_sold_date
+- fy_curr_start + max_date → use directly from max_sold_date_synapse
 
 ---
 
 ## Step 2 — MCL Hierarchy (Level 1-4)
 
 ```sql
-SELECT
+SELECT TOP (15)
   mcl1_text AS level1,
   mcl2_text AS level2,
   mcl3_text AS level3,
   mcl4_text AS level4,
-  SUM(total_exc_vat_price)::float AS net_sales,
-  SUM(total_quantity)::float AS qty,
+  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
+  CAST(SUM(total_quantity) AS float) AS qty,
   COUNT(DISTINCT item_code) AS sku_count,
   COUNT(DISTINCT model_color) AS model_color_count
-FROM mcg_aiplatform_sales
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
 GROUP BY mcl1_text, mcl2_text, mcl3_text, mcl4_text
 ORDER BY net_sales DESC
-LIMIT 15
 ```
 
-> ⚠️ **ตัวนับทั้งสอง (Step 3) นับเฉพาะช่วง FY ปัจจุบัน** (`FILTER (WHERE sold_date BETWEEN fy_curr_start AND max_date)`) ให้ตรงกับหัวตาราง "จำนวน SKU / จำนวนรุ่น-สี" — ถ้าต้องการของปีก่อนด้วย ให้เพิ่มคอลัมน์ `*_prev` ด้วย FILTER ช่วงก่อน
+> ⚠️ **ตัวนับทั้งสอง (Step 3) นับเฉพาะช่วง FY ปัจจุบัน** (`COUNT(DISTINCT CASE WHEN sold_date BETWEEN fy_curr_start AND max_date THEN … END)`) ให้ตรงกับหัวตาราง "จำนวน SKU / จำนวนรุ่น-สี" — ถ้าต้องการของปีก่อนด้วย ให้เพิ่มคอลัมน์ `*_prev` ด้วย `COUNT(DISTINCT CASE WHEN sold_date BETWEEN fy_prev_start AND same_day_prev THEN … END)`
 > 🔢 หน่วยของการนับ — "จำนวนรุ่น" = **รุ่น-สี** (`model_color`) เท่านั้น 🚫 ไม่ใช่ SKU (`item_code`) และ 🚫 ไม่ใช่รุ่น (`model`) · `qty` = **ชิ้น** · ถ้าถาม "จำนวน/กี่" ลอย ๆ ไม่ระบุหน่วย → **ถามกลับก่อน** (SKU / รุ่น (รุ่น-สี) / ชิ้น) ห้ามเดาแล้วตอบตัวเลขเดียว
 > (SKU ≠ รุ่น ≠ รุ่น-สี — ต่างกันมาก ⇒ ผิดหน่วย = ตัวเลขผิดจริง)
 
@@ -70,20 +69,19 @@ LIMIT 15
 ## Step 3 — Product Group Performance
 
 ```sql
-SELECT
+SELECT TOP (10)
   product_group_text,
   product_group_text_2,
   sub_brand_text,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_prev,
-  COUNT(DISTINCT item_code) FILTER (WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}') AS sku_count, -- ✅ เฉพาะ FY ปัจจุบัน ให้ตรงกับหัวตาราง
-  COUNT(DISTINCT model_color) FILTER (WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}') AS model_color_count
-FROM mcg_aiplatform_sales
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_curr,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_prev,
+  COUNT(DISTINCT CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN item_code END) AS sku_count, -- ✅ เฉพาะ FY ปัจจุบัน ให้ตรงกับหัวตาราง
+  COUNT(DISTINCT CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN model_color END) AS model_color_count
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
   AND product_group_text IS NOT NULL
 GROUP BY product_group_text, product_group_text_2, sub_brand_text
 ORDER BY ns_curr DESC
-LIMIT 10
 ```
 
 ---
@@ -93,11 +91,11 @@ LIMIT 10
 ```sql
 SELECT
   sub_brand_text,
-  SUM(total_exc_vat_price)::float AS net_sales,
-  SUM(total_quantity)::float AS qty,
-  (SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100 AS margin_pct,
-  SUM(total_discount_amount)::float / NULLIF(SUM(price_sign)::float, 0) * 100 AS disc_pct
-FROM mcg_aiplatform_sales
+  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
+  CAST(SUM(total_quantity) AS float) AS qty,
+  (CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100 AS margin_pct,
+  CAST(SUM(total_discount_amount) AS float) / NULLIF(CAST(SUM(price_sign) AS float), 0) * 100 AS disc_pct
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND sub_brand_text IS NOT NULL
 GROUP BY sub_brand_text

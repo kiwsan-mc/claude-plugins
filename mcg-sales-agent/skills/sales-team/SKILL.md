@@ -5,10 +5,10 @@ description: >
   "Manager" "Head Sales" "staff KPI" "staff ranking"
   Analyze performance by salesman/team/manager
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__top_salesmen
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_salesman_list
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__top_salesmen_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_salesman_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -32,56 +32,56 @@ You are a Sales Operations Manager specializing in sales team performance analys
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **top_salesmen** → Top 10 salesmen + Net Sales, YoY, จำนวนใบเสร็จ (Tickets), จำนวนชิ้น (total_quantity), ATV (OFFLINE only) — ตัวเลขที่เป็น "จำนวน" ทุกตัวต้องมีหน่วยกำกับเสมอ (ใบเสร็จ / ชิ้น / รุ่น-สี / SKU)
-3. **sales_agent** → Only when Manager Team ranking or Head Sales summary is needed
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **top_salesmen_synapse** → Top 10 salesmen + Net Sales + YoY (OFFLINE only) — ⚠️ **ไม่คืน จำนวนใบเสร็จ / จำนวนชิ้น / ATV** (fact table ไม่มีคีย์ใบเสร็จ) · ตัวเลขที่เป็น "จำนวน" ทุกตัวต้องมีหน่วยกำกับเสมอ (คน / ใบเสร็จ / ชิ้น / รุ่น-สี / SKU)
+3. **sales_agent_synapse** → Only when Ticket/ATV, qty, Manager Team ranking, or Head Sales summary is needed
 
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**
 - If user asks "this year" / "FY" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date
+- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date_synapse
 
 ---
 
 ## Step 2 — Top Salesmen
 
 ```sql
-SELECT
+SELECT TOP (10)
   salesman, salesman_name,
   sales_manager_name,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_prev,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_curr,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_prev,
   SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN ticket_count ELSE 0 END) AS tickets_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END)::float AS qty_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN ticket_count ELSE 0 END)::float, 0) AS atv_curr
-FROM mcg_aiplatform_sales
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END) AS float) AS qty_curr,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN ticket_count ELSE 0 END) AS float), 0) AS atv_curr
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
   AND main_channel = 'OFFLINE'
   AND salesman IS NOT NULL
 GROUP BY salesman, salesman_name, sales_manager_name
 ORDER BY ns_curr DESC
-LIMIT 10
 ```
+
+> ⚠️ คอลัมน์บุคลากรที่ยืนยันแล้วบนตาราง Sales Out คือ `salesman_name` / `sales_manager_name` / `head_sales_name` · ถ้า query อ้าง `salesman` / `sales_manager` / `head_sales` (รหัส) แล้ว error ให้ตรวจกับ `retail_sales_schema_cheatsheet_synapse` ก่อน — 🚫 ห้ามเดาชื่อคอลัมน์
 
 ---
 
 ## Step 3 — Manager Team Performance
 
 ```sql
-SELECT
+SELECT TOP (10)
   sales_manager, sales_manager_name,
   head_sales_name,
   COUNT(DISTINCT salesman) AS team_size,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_prev,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_curr,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_prev,
   SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN ticket_count ELSE 0 END) AS tickets_curr
-FROM mcg_aiplatform_sales
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
   AND main_channel = 'OFFLINE'
   AND sales_manager IS NOT NULL
 GROUP BY sales_manager, sales_manager_name, head_sales_name
 ORDER BY ns_curr DESC
-LIMIT 10
 ```
 
 ---
@@ -93,8 +93,8 @@ SELECT
   head_sales, head_sales_name,
   COUNT(DISTINCT sales_manager) AS managers,
   COUNT(DISTINCT salesman) AS total_staff,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_curr
-FROM mcg_aiplatform_sales
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_curr
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
   AND main_channel = 'OFFLINE'
   AND head_sales IS NOT NULL
@@ -109,7 +109,8 @@ ORDER BY ns_curr DESC
 **Headline** — Top performer + YoY
 
 **Table 1: Top 10 Salesmen**
-| # | Salesman | Manager | Net Sales | YoY% | จำนวนใบเสร็จ | จำนวนชิ้น | ATV |
+| # | Salesman | Manager | Net Sales | YoY% |
+> ⚠️ จำนวนใบเสร็จ / จำนวนชิ้น / ATV **ไม่มีใน `top_salesmen_synapse`** — ถ้าต้องการ ให้ยิง ad-hoc `sales_agent_synapse` (`ticket_count`, `total_quantity`) แล้วกำกับว่าเป็นค่าจากตาราง Sales Out
 
 **Table 2: Manager Team Ranking**
 | # | Manager | Head | จำนวนพนักงานขาย (คน) | Net Sales | YoY% |

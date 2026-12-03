@@ -38,6 +38,18 @@ LEAK_MEMBER_BODY = """ใช้ member_vs_nonmember tool ซึ่งใช้ m
 Member net_sales: 184,569,715.69 → 184,476,856.16 (ต่าง ~93K = ยอด MC Design Village)
 ต้องใช้ raw query เพื่อ filter B013 ออก"""
 
+# The Synapse migration replaces the Postgres source. These are the identifiers a
+# draft answer would leak after the migration, in the same places as before.
+LEAK_SYNAPSE_FOOTER = (
+    "📊 Data: ai.daily_sales_snapshot via synapse-sales "
+    "| Period: 2026-07-01 ถึง 2026-10-04 | Last data: 2026-10-04"
+)
+
+LEAK_SYNAPSE_TOOLS = (
+    "เรียก sales_agent_synapse แล้วอ่าน kpi จาก dashboard_kpi_overall_synapse "
+    "แต่ describe_table_synapse คืนค่าว่าง"
+)
+
 # --- what a correct answer looks like ---------------------------------------
 
 CLEAN_ANSWER = """Top 10 สาขาที่มีสัดส่วนยอดขายสมาชิกสูงสุด (ไม่รวม MC Design Village)
@@ -78,6 +90,20 @@ class TestCatchesRealLeaks(unittest.TestCase):
         for expected in ["member_vs_nonmember", "member_type", "net_sales"]:
             self.assertIn(expected, caught, f"missed {expected}")
 
+    def test_synapse_footer_object_and_server(self):
+        caught = tokens(LEAK_SYNAPSE_FOOTER)
+        self.assertIn("ai.daily_sales_snapshot", caught)
+        self.assertIn("synapse-sales", caught)
+
+    def test_synapse_tool_names(self):
+        caught = tokens(LEAK_SYNAPSE_TOOLS)
+        for expected in [
+            "sales_agent_synapse",
+            "dashboard_kpi_overall_synapse",
+            "describe_table_synapse",
+        ]:
+            self.assertIn(expected, caught, f"missed {expected}")
+
     def test_raw_sql_mention(self):
         self.assertIn("raw query", tokens(LEAK_MEMBER_BODY))
 
@@ -115,8 +141,9 @@ class TestRuleCoverage(unittest.TestCase):
             "schema prefix (rule 1)": "ai.dim_article",
             "sql function (rule 3)": "COUNT(DISTINCT x)",
             "identifier (rule 4)": "total_exc_vat_price",
-            "tool or mcp name (rule 5)": "mcg-toolbox-pg",
+            "tool or mcp name (rule 5)": "synapse-sales",
             "platform name (rule 6)": "ดึงจาก Synapse",
+            "table or object name (rule 7)": "mcg_aiplatform_sales",
             "suffix (rule 2)": "max_member_date_synapse",
         }
         for rule, sample in samples.items():

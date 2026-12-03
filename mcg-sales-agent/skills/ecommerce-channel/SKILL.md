@@ -5,10 +5,10 @@ description: >
   "Marketplace breakdown by platform" "Online channel" "Organic vs Ads" "E-commerce breakdown"
   Analyze performance by Marketplace platform + campaign type
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__ecom_platform_breakdown
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_channel_list
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__ecom_platform_breakdown_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_channel_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -32,28 +32,28 @@ You are an E-commerce Analyst specializing in online channel analysis.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **ecom_platform_breakdown** → Platform breakdown (Shopee/Lazada/TikTok/Mcshop) + YoY + Discount%
-3. **sales_agent** → Only when Campaign Type (Organic/Ads) or Top Products per Platform is needed
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **ecom_platform_breakdown_synapse** → Platform breakdown (Shopee/Lazada/TikTok/Mcshop จากชื่อสาขาออนไลน์) + YoY + Discount% — ⚠️ **ไม่มี Ticket/ATV** (fact table ไม่มีคีย์ใบเสร็จ)
+3. **sales_agent_synapse** → Only when Campaign Type (Organic/Ads), Ticket/ATV, or Top Products per Platform is needed
 
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**
 - If user asks "this year" / "FY" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date
+- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date_synapse
 
 ---
 
 ## Step 2 — Platform Breakdown (channel_store_sub_2)
 
 ```sql
-SELECT
+SELECT TOP (100)
   channel_store_sub_2 AS platform,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_prev,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_curr,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_prev,
   SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN ticket_count ELSE 0 END) AS tickets_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END)::float AS qty_curr_units, -- total_quantity = จำนวนชิ้น
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_discount_amount ELSE 0 END)::float / NULLIF(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN price_sign ELSE 0 END)::float, 0) * 100 AS disc_pct
-FROM mcg_aiplatform_sales
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END) AS float) AS qty_curr_units, -- total_quantity = จำนวนชิ้น
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_discount_amount ELSE 0 END) AS float) / NULLIF(CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN price_sign ELSE 0 END) AS float), 0) * 100 AS disc_pct
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
   AND main_channel = 'ONLINE'
 GROUP BY channel_store_sub_2
@@ -75,10 +75,10 @@ ORDER BY ns_curr DESC
 
 **query ที่ถูกสำหรับ Mcshop.com:**
 ```sql
-SELECT SUM(total_exc_vat_price)::float AS ns,
+SELECT CAST(SUM(total_exc_vat_price) AS float) AS ns,
        SUM(total_quantity) AS qty_units, -- จำนวนชิ้น
        SUM(ticket_count) AS tickets
-FROM mcg_aiplatform_sales
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND channel_store = 'Mcshop.com'
 ```
@@ -97,18 +97,17 @@ WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
 ## Step 3 — Campaign Type (channel_store_sub_3: Organic/Ads/Affiliate)
 
 ```sql
-SELECT
+SELECT TOP (15)
   channel_store_sub_2 AS platform,
   channel_store_sub_3 AS campaign_type,
-  SUM(total_exc_vat_price)::float AS net_sales,
+  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
   SUM(ticket_count) AS tickets,
-  SUM(total_exc_vat_price)::float / NULLIF(SUM(ticket_count)::float, 0) AS atv
-FROM mcg_aiplatform_sales
+  CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(ticket_count) AS float), 0) AS atv
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND main_channel = 'ONLINE'
 GROUP BY channel_store_sub_2, channel_store_sub_3
 ORDER BY net_sales DESC
-LIMIT 15
 ```
 
 ---
@@ -116,17 +115,16 @@ LIMIT 15
 ## Step 4 — Top Products per Platform
 
 ```sql
-SELECT
+SELECT TOP (10)
   channel_store_sub_2 AS platform,
   COALESCE(product, 'Unknown') AS product,
-  SUM(total_exc_vat_price)::float AS net_sales,
-  SUM(total_quantity)::float AS qty_units
-FROM mcg_aiplatform_sales
+  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
+  CAST(SUM(total_quantity) AS float) AS qty_units
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND main_channel = 'ONLINE'
 GROUP BY channel_store_sub_2, COALESCE(product, 'Unknown')
 ORDER BY net_sales DESC
-LIMIT 10
 ```
 
 > ⚠️ `product` = **ประเภทสินค้า** (TROUSERS / JEANS / BASIC CARE) **ไม่ใช่รุ่น** — ถ้า user ถาม "รุ่นไหนขายดี" / "มีกี่รุ่น" **ห้ามตอบด้วย `product`** และห้ามนับ `item_code` (SKU) แทนรุ่น
@@ -134,17 +132,16 @@ LIMIT 10
 ### Step 4.1 — ระดับรุ่น-สี (`model_color`) เมื่อถามเรื่อง "รุ่น"
 
 ```sql
-SELECT
+SELECT TOP (10)
   model_color,                              -- 1 แถว = 1 รุ่น-สี
-  SUM(total_exc_vat_price)::float AS net_sales,
-  SUM(total_quantity)::float AS qty_units   -- จำนวนชิ้น
-FROM mcg_aiplatform_sales
+  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
+  CAST(SUM(total_quantity) AS float) AS qty_units   -- จำนวนชิ้น
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND main_channel = 'ONLINE'
   AND channel_store_sub_2 = '<platform>'
 GROUP BY model_color
 ORDER BY net_sales DESC
-LIMIT 10
 ```
 
 - ⚠️ platform = **Mcshop.com** → ห้ามใช้ `channel_store_sub_2` ให้ใช้ `channel_store = 'Mcshop.com'` ตาม Step 2.1
@@ -158,12 +155,13 @@ LIMIT 10
 **Headline** — Fastest growing platform + YoY%
 
 **Table 1: Platform Performance**
-| Platform | Net Sales FY27 | YoY% | จำนวนชิ้น | Tickets (ใบเสร็จ) | ATV | Discount% |
+| Platform | Net Sales FY27 | YoY% | จำนวนชิ้น | Discount% |
 
 **Table 2: Campaign Type Breakdown**
 | Platform | Campaign | Net Sales | จำนวนชิ้น | Tickets (ใบเสร็จ) | ATV |
 
-> จำนวนชิ้น = `total_quantity` (ชิ้น) · Tickets = จำนวนใบเสร็จ (`ticket_count` — คนละหน่วยกับจำนวนชิ้น)
+> จำนวนชิ้น = `total_quantity` (ชิ้น) · **Tickets/ATV ไม่มีใน canned tool** — ถ้าผู้ใช้ต้องได้ ให้ยิง ad-hoc ผ่าน `sales_agent_synapse` บน `ai.daily_sales_snapshot` (`ticket_count`) แล้วกำกับแหล่งว่าเป็นค่าจากตาราง Sales Out (คนละ object กับ platform breakdown)
+> ⚠️ `ecom_platform_breakdown_synapse` แยก platform ด้วย **ชื่อสาขาออนไลน์ (`Branch_Text`)** ไม่ใช่ `channel_store_sub_2` — และ `channel_store_sub_2` ฝั่ง fact ยุบรวมเป็น 'Other'/'OMNI' จึงใช้แยก Shopee/Lazada/TikTok ไม่ได้
 
 **Table 3: Top Products per Platform**
 | Platform | Product (ประเภทสินค้า) | Net Sales | จำนวนชิ้น |

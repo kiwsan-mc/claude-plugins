@@ -5,13 +5,12 @@ description: >
   "which size sells best" "which color is stagnant" "size mix" "color trend" "assortment"
   Analyze size distribution, color preference, design trend
   ⚠️ ยอดขายแยก size/color — "จำนวนรุ่น" = รุ่น-สี ไม่ใช่ SKU · ถ้าหมายถึง "assortment"/โครงสร้างสินค้า/นับจำนวนเป็น SKU หรือรุ่น-สี → mcg-product-agent (assortment-summary)
-
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__color_trend
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_summary
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__color_trend_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_product_summary_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -35,32 +34,32 @@ You are a Merchandising Planner specializing in size/color assortment.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **color_trend** → Top 15 colors + Net Sales YoY, Qty
-3. **sales_agent** → Only when Size Distribution or Design/Shape analysis is needed
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **color_trend_synapse** → Top 15 colors + Net Sales YoY, Qty — ⚠️ `col_tone` คืน `Color` (รหัสสีสั้น) เพราะ `Color_Tone` ไม่มีข้อมูลใน schema ใหม่
+3. **sales_agent_synapse** → Only when Size Distribution or Design/Shape analysis is needed
 
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**
 - If user asks "this year" / "FY" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date
+- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date_synapse
 
 ---
 
 ## Step 2 — Size Distribution by Category
 
 ```sql
-SELECT
+SELECT TOP (20)
   COALESCE(category, 'Unknown') AS category,
   size,
-  SUM(total_exc_vat_price)::float AS net_sales,
-  SUM(total_quantity)::float AS qty_pcs,
-  SUM(total_quantity)::float / NULLIF(SUM(SUM(total_quantity)) OVER (PARTITION BY COALESCE(category, 'Unknown'))::float, 0) * 100 AS size_share_pct
-FROM mcg_aiplatform_sales
+  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
+  CAST(SUM(total_quantity) AS float) AS qty_pcs,
+  CAST(SUM(total_quantity) AS float)
+    / NULLIF(CAST(SUM(SUM(total_quantity)) OVER (PARTITION BY COALESCE(category, 'Unknown')) AS float), 0) * 100 AS size_share_pct
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND size IS NOT NULL
 GROUP BY COALESCE(category, 'Unknown'), size
 ORDER BY category, qty_pcs DESC
-LIMIT 20
 ```
 
 **หมายเหตุ:** `qty_pcs` = จำนวน**ชิ้น**ที่ขายได้เท่านั้น — ห้ามใช้ตอบ "กี่ SKU / กี่รุ่น-สี" และ Top 5 = 5 อันดับแรก ไม่ใช่จำนวนไซซ์ทั้งหมด
@@ -70,18 +69,17 @@ LIMIT 20
 ## Step 3 — Color Trend
 
 ```sql
-SELECT
+SELECT TOP (15)
   col_name,
   col_tone,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END)::float AS ns_prev,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END)::float AS qty_curr_pcs
-FROM mcg_aiplatform_sales
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_curr,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_exc_vat_price ELSE 0 END) AS float) AS ns_prev,
+  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END) AS float) AS qty_curr_pcs
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
   AND col_name IS NOT NULL
 GROUP BY col_name, col_tone
 ORDER BY ns_curr DESC
-LIMIT 15
 ```
 
 **หมายเหตุ:** `qty_curr_pcs` = จำนวน**ชิ้น**ที่ขายได้ ไม่ใช่จำนวนสี — ถ้าถาม "มีกี่สี" ให้ตอบเป็นจำนวนสี distinct และระบุหน่วย
@@ -91,18 +89,17 @@ LIMIT 15
 ## Step 4 — Design & Shape Performance
 
 ```sql
-SELECT
+SELECT TOP (10)
   design_text,
   shape_1_text,
-  SUM(total_exc_vat_price)::float AS net_sales,
-  SUM(total_quantity)::float AS qty_pcs,
-  SUM(total_exc_vat_price)::float / NULLIF(SUM(total_quantity)::float, 0) AS asp
-FROM mcg_aiplatform_sales
+  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
+  CAST(SUM(total_quantity) AS float) AS qty_pcs,
+  CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(total_quantity) AS float), 0) AS asp
+FROM ai.daily_sales_snapshot
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND design_text IS NOT NULL
 GROUP BY design_text, shape_1_text
 ORDER BY net_sales DESC
-LIMIT 10
 ```
 
 ---

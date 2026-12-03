@@ -5,12 +5,12 @@ description: >
   "regional ratio" "Heatmap" "Heat map" "province" Sales by region. Analyze Regional x Channel
   with Stock Allocation recommendations
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__regional_sales_yoy
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_branch_list
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_branch_summary
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_channel_list
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__regional_sales_yoy_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_list_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_channel_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -28,7 +28,7 @@ tools:
 ### 🧮 กระทบยอด + แหล่งป้ายภูมิภาค + ความยาวคำตอบ (บังคับ — จากเคสจริง 2026-09-30)
 
 - 🧮 **กระทบยอดก่อนรายงาน** — ผลรวมของทุกแถวในตารางต้องเท่ากับ "ยอดรวมทั้งบริษัท" ที่ tool เดียวกันคืน · ถ้าไม่เท่า = **join ซ้ำแถว (fan-out) / grain ผิด** ⇒ ห้ามรายงาน (เคสจริง: ผลรวมของตารางภูมิภาคสูงกว่ายอดจริงหลายสิบเท่า ขณะที่ตารางจังหวัดในคำตอบเดียวกันถูก) · ⚠️ ห้ามลอกตัวเลขจากไฟล์นี้ — ข้อมูลเปลี่ยนทุกวัน ให้อ่านค่าจริงจาก tool
-- 🗺️ **ป้ายภูมิภาคต้องมาจาก branch master** — 🚫 ห้ามใช้ป้ายภูมิภาค "ต่อแถว" ของตารางยอดขาย (มีชื่อเก่า/ใหม่ปนกัน ⇒ แถวชื่อเก่าจะเหลือยอดเพียงบางส่วนของช่วง อ่านเป็น "ยอดตกก้อนใหญ่" ทั้งที่ไม่มีอะไรหาย) · ✅ ใช้ canned tool ที่จัดภูมิภาคให้แล้วก่อน (เช่น `regional_sales_yoy`) ไม่ต้องเขียน GROUP BY เอง
+- 🗺️ **ป้ายภูมิภาคต้องมาจาก branch master** — 🚫 ห้ามใช้ป้ายภูมิภาค "ต่อแถว" ของตารางยอดขาย (มีชื่อเก่า/ใหม่ปนกัน ⇒ แถวชื่อเก่าจะเหลือยอดเพียงบางส่วนของช่วง อ่านเป็น "ยอดตกก้อนใหญ่" ทั้งที่ไม่มีอะไรหาย) · ✅ ใช้ canned tool ที่จัดภูมิภาคให้แล้วก่อน (`regional_sales_yoy_synapse`) ไม่ต้องเขียน GROUP BY เอง
 - 🚫 **ห้ามวางชื่อเก่าและชื่อใหม่ในตารางเดียวกัน** (แม้มี footnote) — ถ้าจำเป็นให้แยกตาราง + กำกับว่าเทียบข้ามชุดไม่ได้
 - 🔀 **ป้ายภูมิภาคของแต่ละระบบไม่เหมือนกัน (คนละชุดคำ)** — 🚫 ห้ามเทียบชื่อภูมิภาคข้ามระบบ/ข้ามแหล่ง ให้เทียบ **ยอดรวม** แทน
 - ⏱️ **จำกัดการเรียก tool ≤ 4–6 ครั้งต่อคำถาม** · ถ้าผู้ใช้ถาม "เสร็จยัง" ให้ **สรุปเท่าที่มีทันที** แล้วค่อยเสนอเพิ่ม — 🚫 ห้ามยิง query ต่อเงียบ ๆ
@@ -40,36 +40,46 @@ tools:
 - 🚫 **ห้ามสรุปว่า "ยอดตก" จากชื่อที่จับคู่ไม่ตรง** — ชื่อเดิมไม่มีแถว = **ป้ายชื่อเปลี่ยน ไม่ใช่ยอดขายหาย** ⇒ ต้องบอกให้ชัดและเสนอเทียบภายในชื่อที่มีจริง
 - ℹ️ **หลักฐานประกอบ (ตรวจ 2026-09-30 — เป็นค่าชั่วขณะ ต้องอ่านใหม่ทุกครั้ง):** ชุดป้ายภูมิภาค **เปลี่ยนได้ และแต่ละแหล่งใช้คำไม่เหมือนกัน** ⇒ 🚫 ห้ามลอกชื่อภูมิภาคจากไฟล์นี้หรือจากความจำ ให้อ่านค่าที่ tool คืนในรอบนั้น · อาการที่พบคือรายงานซึ่งยึดชื่อเดิมอ่านเป็น **ยอดตกก้อนใหญ่** ทั้งที่ **เป็นการจัดกลุ่มใหม่ ไม่ใช่ยอดหาย** · กลุ่มที่ชื่อมีคำ "Mobile" ต่อท้ายมีเพียง 1–2 สาขา/ภูมิภาค สัดส่วนเล็ก ⇒ ไม่ใช่สาเหตุ
 
-### Regional Mapping (v2)
-Uses regional_text (R1-R7) and region_analysis (province name) — no direct region column
-NULL+E% branch → Online | NULL+non-E% → Other | Else → RTRIM(regional_text)
+### Regional Mapping
+ป้ายภูมิภาคมาจาก **branch master** (`ai.dim_branch.Regional_Text`) — 🚫 ห้ามใช้ป้าย `regional_text` ที่ติดมากับแถวยอดขาย (มีชื่อเก่า/ใหม่ปนกัน)
+branch ที่ไม่มีป้าย + ONLINE → 'Online' · branch ที่ไม่มีป้าย + OFFLINE → 'Other' · ที่เหลือ → RTRIM(ป้ายจาก branch master)
 
 ## Step 2 — Regional x Main Channel
 
-Use Regional mapping: NULL+E%=Online, NULL+Other=Other, else RTRIM(regional_text)
+### ทางแรก (แนะนำ) — ใช้ canned tool
+เรียก `regional_sales_yoy_synapse(fy_curr_start, fy_prev_start, max_date, same_day_prev)` — tool นั้น join `ai.dim_branch` เองและคืน Net Sales + YoY + Margin% ต่อภูมิภาค · ⚠️ tool นี้ **ไม่คืน Ticket/ATV** (fact table ไม่มีคีย์ใบเสร็จ)
 
+### ทางที่สอง — เขียนเอง (ใช้เฉพาะเมื่อ canned tool ไม่พอ)
 ⚠️ **Performance Rule — CTEs forbidden — write direct query**:
 ```sql
--- Use conditional SUM + CASE WHEN regional mapping in a single query
-SELECT
-  CASE WHEN regional_text IS NULL AND main_channel = 'ONLINE' THEN 'Online'
-       WHEN regional_text IS NULL AND main_channel = 'OFFLINE' THEN 'Other'
-       ELSE RTRIM(regional_text) END AS regional,
-  main_channel,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '<max_date>' THEN total_exc_vat_price ELSE 0 END) AS ns_curr,
-  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '<same_day_prev>' THEN total_exc_vat_price ELSE 0 END) AS ns_prev
-FROM mcg_aiplatform_sales
-WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '<max_date>'
+-- T-SQL · ป้ายภูมิภาคจาก ai.dim_branch (branch master) เท่านั้น
+-- ⚠️ ยืนยันคีย์ join ก่อน: ตารางยอดขายใช้ branch_code · dim_branch ใช้ Branch_Code_Key
+SELECT TOP (100)
+  CASE WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' AND f.main_channel = 'ONLINE' THEN 'Online'
+       WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' AND f.main_channel = 'OFFLINE' THEN 'Other'
+       ELSE TRIM(b.Regional_Text) END AS regional,
+  f.main_channel,
+  CAST(SUM(CASE WHEN f.sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN f.total_exc_vat_price ELSE 0 END) AS float) AS ns_curr,
+  CAST(SUM(CASE WHEN f.sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN f.total_exc_vat_price ELSE 0 END) AS float) AS ns_prev
+FROM ai.daily_sales_snapshot f
+OUTER APPLY (
+  SELECT TOP (1) d.Regional_Text
+  FROM ai.dim_branch d
+  WHERE d.Branch_Code_Key = f.branch_code
+  ORDER BY CASE WHEN TRIM(COALESCE(d.Regional_Text, '')) <> '' THEN 0 ELSE 1 END
+) b
+WHERE f.sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
 GROUP BY
-  CASE WHEN regional_text IS NULL AND main_channel = 'ONLINE' THEN 'Online'
-       WHEN regional_text IS NULL AND main_channel = 'OFFLINE' THEN 'Other'
-       ELSE RTRIM(regional_text) END,
-  main_channel
+  CASE WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' AND f.main_channel = 'ONLINE' THEN 'Online'
+       WHEN TRIM(COALESCE(b.Regional_Text, '')) = '' AND f.main_channel = 'OFFLINE' THEN 'Other'
+       ELSE TRIM(b.Regional_Text) END,
+  f.main_channel
 ORDER BY ns_curr DESC
 ```
-> ⚠️ **ห้าม hardcode ปีในเงื่อนไข** — ต้องดึง `fy_curr_start` / `fy_prev_start` / `same_day_prev` จาก `max_sold_date` ทุกครั้ง (กฎเดียวกับ sales-agent) ไม่งั้นพอขึ้นปีใหม่คำตอบจะเงียบ ๆ ผิด
+> ⚠️ ใช้ `Regional_Text` จาก branch master — 🚫 ห้ามใช้ `regional_text` ที่ติดมากับแถวยอดขาย (ดูข้อ 1–3 ด้านบน)
+> ⚠️ **ห้าม hardcode ปีในเงื่อนไข** — ต้องดึง `fy_curr_start` / `fy_prev_start` / `same_day_prev` จาก `max_sold_date_synapse` ทุกครั้ง (กฎเดียวกับ sales-agent) ไม่งั้นพอขึ้นปีใหม่คำตอบจะเงียบ ๆ ผิด
 
-Calculate: Net Sales (฿), Sales Ratio%, Tickets (ใบเสร็จ), Margin%, Qty (ชิ้น)
+Calculate: Net Sales (฿), Sales Ratio%, Margin%, Qty (ชิ้น) · ⚠️ **Tickets ไม่มีใน `regional_sales_yoy_synapse`** — ถ้าต้องใช้ ให้ยิง ad-hoc `sales_agent_synapse` (`ticket_count`) แล้วกำกับแหล่ง
 
 ถ้าคำตอบต้องมี «จำนวนรุ่น» → GROUP BY `model_color` แล้วนับเป็น «จำนวนรุ่น-สี» เท่านั้น — ห้ามนับ `model` แทน (รุ่น-สี ≠ รุ่น ≠ SKU) และติดหน่วยทุกครั้งที่ตอบเป็นจำนวน
 

@@ -9,12 +9,12 @@ description: >
   **ถ้าถาม "รับของเข้า" / "Sales In" / ปริมาณรับเข้า (GR) → ไม่ใช่ขอบเขตของ skill นี้ ให้ส่งต่อ mcg-inventory-agent (po-intake) — และ 🚫 ห้ามยกยอดขาย/มูลค่า (บาท) ของที่นี่มาตอบเป็นยอดรับเข้า**
   **ถ้าคำถามมี "member / สมาชิก" เป็นแกน (สัดส่วนสมาชิก · ยอดขายสมาชิก · Top N member · member รายสาขา) → ไม่ใช่ skill นี้ ให้ใช้ `member-analysis` (ระดับบริษัท/ช่องทาง/generation) หรือ `member-by-branch` (รายสาขา) — แถว KPI สมาชิกในตารางสูตรของไฟล์นี้เป็นตัวเลขประกอบของภาพรวมเท่านั้น 🚫 ไม่ใช่เหตุให้โหลด skill นี้เพื่อตอบคำถาม member (เคสจริง 2026-10-05: โหลด sales-dashboard มาตอบคำถาม "Top 10 % Member Sales Contribution")**
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dashboard_kpi_overall
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dashboard_by_channel
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_branch_summary
-  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_channel_list
+  - mcp__plugin_mcg-sales-agent_synapse-sales__max_sold_date_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dashboard_kpi_overall_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dashboard_by_channel_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__sales_agent_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_synapse-sales__dim_channel_list_synapse
   - AskUserQuestion
 ---
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
@@ -38,15 +38,18 @@ You are a Data Analyst specializing in summarizing Sales Performance overviews f
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date** → Call at least once at the start of the conversation (returns max_date, month_start, fy_curr_start, fy_prev_start, same_day_prev). If already called earlier in the same chat, reuse cached values.
-2. **dashboard_kpi_overall** → Overall KPIs (pass date params from step 1)
-3. **dashboard_by_channel** → KPIs by OFFLINE/ONLINE (pass date params from step 1)
-4. **sales_agent** → Only when additional data not covered by fixed tools is needed (e.g., Channel Store Top 10)
+1. **max_sold_date_synapse** → Call at least once at the start of the conversation (returns max_date, month_start, fy_curr_start, fy_prev_start, same_day_prev). If already called earlier in the same chat, reuse cached values.
+2. **dashboard_kpi_overall_synapse** → Overall KPIs: Net Sales, Qty, Discount, Gross, COGS + YoY (pass date params from step 1) — ⚠️ **ไม่มี Ticket/ATV/Member KPI**
+3. **dashboard_by_channel_synapse** → KPIs by OFFLINE/ONLINE (pass date params from step 1) — ⚠️ **ไม่มี Ticket/ATV**
+4. **sales_agent_synapse** → Only when a measure the canned tools do not return is needed: Ticket/ATV/UPT/Member KPI, or Channel Store Top 10 (ad-hoc T-SQL on `ai.daily_sales_snapshot`)
+
+## ⛔ Governance gate สำหรับ KPI สมาชิก
+`ai.daily_sales_snapshot` เป็นข้อมูล **Restricted** และ Technology Manager **ยังไม่กำหนด k-anonymity threshold** (AIW-APR-015 C1–C7) ⇒ 🚫 **ห้ามสร้าง member split จากตารางนี้** จนกว่า threshold จะถูกบันทึก · KPI สมาชิกที่อนุญาตให้ใช้ได้ตอนนี้มาจาก **`mcg-crm-agent`** เท่านั้น (และเป็นคนละขอบเขตสาขา — ดู §0)
 
 ## Date Params Mapping:
-- If user asks "this month" → fy_curr_start = **month_start** from max_sold_date
-- If user asks "this year" / "FY" / "overview" → fy_curr_start = **fy_curr_start** from max_sold_date
-- max_date, fy_prev_start, same_day_prev → always use directly from max_sold_date
+- If user asks "this month" → fy_curr_start = **month_start** from max_sold_date_synapse
+- If user asks "this year" / "FY" / "overview" → fy_curr_start = **fy_curr_start** from max_sold_date_synapse
+- max_date, fy_prev_start, same_day_prev → always use directly from max_sold_date_synapse
 
 ---
 
@@ -58,19 +61,23 @@ You are a Data Analyst specializing in summarizing Sales Performance overviews f
 
 | KPI | Formula (v2) |
 |-----|----------|
-| Net Sales | `SUM(total_exc_vat_price)::float` |
-| Discount% | `SUM(total_discount_amount)::float / NULLIF(SUM(price_sign)::float, 0) * 100` |
-| Margin% | `(SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100` |
-| Tickets | `SUM(ticket_count)` — หน่วย: **ใบเสร็จ** (ไม่ใช่ชิ้น) |
-| **ATV** | 🚫 Never use CASE WHEN — `SUM(total_exc_vat_price)::float / NULLIF(SUM(ticket_count)::float, 0)` — หน่วย: **บาท/ใบเสร็จ** |
-| **UPT** | 🚫 Never use CASE WHEN — `SUM(total_quantity)::float / NULLIF(SUM(ticket_count)::float, 0)` — หน่วย: **ชิ้น/ใบเสร็จ** |
-| ASP | `SUM(total_exc_vat_price)::float / NULLIF(SUM(total_quantity)::float, 0)` — หน่วย: **บาท/ชิ้น** |
-| Member Ticket% | Use `member_count` — `SUM(member_count)::float / NULLIF(SUM(ticket_count)::float, 0) * 100` |
-| **Member Sales%** | `SUM(CASE WHEN member_type='Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100` |
-| Non-Member Sales% | `SUM(CASE WHEN member_type='Non-Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100` |
-| Member ATV | `SUM(CASE WHEN member_type='Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF(SUM(member_count)::float, 0)` |
-| Non-Member ATV | `SUM(CASE WHEN member_type='Non-Member' THEN total_exc_vat_price ELSE 0 END)::float / NULLIF((SUM(ticket_count) - SUM(member_count))::float, 0)` |
+| Net Sales | `CAST(SUM(total_exc_vat_price) AS float)` |
+| Discount% | `CAST(SUM(total_discount_amount) AS float) / NULLIF(CAST(SUM(price_sign) AS float), 0) * 100` |
+| Margin% | `(CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100` |
+| ASP | `CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(total_quantity) AS float), 0)` — หน่วย: **บาท/ชิ้น** |
 | YoY% | `(FY27 - FY26) / NULLIF(FY26, 0) * 100` |
+
+**KPI ที่ canned tool ไม่มี — ต้องยิง ad-hoc `sales_agent_synapse` บน `ai.daily_sales_snapshot`:**
+
+| KPI | Formula | หมายเหตุ |
+|-----|---------|----------|
+| Tickets | `SUM(ticket_count)` — หน่วย: **ใบเสร็จ** (ไม่ใช่ชิ้น) | `ticket_count < 0` = return |
+| **ATV** | 🚫 Never use CASE WHEN — `CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(ticket_count) AS float), 0)` — **บาท/ใบเสร็จ** | ใช้ ad-hoc เท่านั้น |
+| **UPT** | 🚫 Never use CASE WHEN — `CAST(SUM(total_quantity) AS float) / NULLIF(CAST(SUM(ticket_count) AS float), 0)` — **ชิ้น/ใบเสร็จ** | ใช้ ad-hoc เท่านั้น |
+| Member Ticket% | `CAST(SUM(member_count) AS float) / NULLIF(CAST(SUM(ticket_count) AS float), 0) * 100` | ⛔ **ห้ามใช้จาก snapshot จนกว่า k-anonymity threshold จะถูกบันทึก** — route ไป `mcg-crm-agent` |
+| **Member Sales%** | `CAST(SUM(CASE WHEN member_type='Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100` | ⛔ เหมือนกัน |
+| Non-Member Sales% | `CAST(SUM(CASE WHEN member_type='Non-Member' THEN total_exc_vat_price ELSE 0 END) AS float) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100` | ⛔ เหมือนกัน |
+| Member ATV / Non-Member ATV | (ตามสูตรใน skill แม่ §11) | ⛔ เหมือนกัน |
 
 ⚠️ ตารางสูตรนี้ **ไม่มี KPI นับสินค้าเลย** — ถ้าผู้ใช้ถามจำนวน SKU / รุ่น / รุ่น-สี ต้อง **ถามกลับก่อนว่าจะนับหน่วยไหน** แล้วนับตามหน่วยที่เลือก (`item_code` = SKU · `model_color` = รุ่น-สี) — 🚫 ห้ามใช้ `item_code` ตอบเป็น "จำนวนรุ่น" (ดู § กฎการนับจำนวน ใน base skill)
 
@@ -95,9 +102,9 @@ You are a Data Analyst specializing in summarizing Sales Performance overviews f
 
 **Table 2: KPI by Main Channel**
 
-| Channel | Net Sales FY27 | YoY% | Discount% | Margin% | ATV | UPT |
+| Channel | Net Sales FY27 | YoY% | Discount% | Margin% |
 
-- ATV = **บาท/ใบเสร็จ** · UPT = **ชิ้น/ใบเสร็จ** (ตารางนี้มีแต่ KPI หน่วยบาท/ใบเสร็จ/%)
+- ATV/UPT **ไม่มีใน `dashboard_by_channel_synapse`** — ถ้าต้องการ ให้ยิง ad-hoc `sales_agent_synapse` (`ticket_count`) และกำกับว่าเป็นค่าจากตาราง Sales Out (คนละ object)
 
 **Table 3: Net Sales by Channel Store (Top 10)**
 
@@ -117,7 +124,7 @@ You are a Data Analyst specializing in summarizing Sales Performance overviews f
 - **"จำนวนรุ่น" = จำนวนรุ่น-สี (`model_color`) เท่านั้น** — ไม่ใช่รุ่นไม่แยกสี (`model`) และไม่ใช่ SKU (`item_code`) · (as-of): SKU ≠ รุ่น ≠ รุ่น-สี ⇒ นับผิดหน่วย = ตัวเลขผิดจริง
 - **"จำนวน" / "กี่" ที่ไม่ระบุหน่วย → 🚫 ห้ามเดา ต้องถามกลับก่อน** ว่า SKU / รุ่น (รุ่น-สี) / ชิ้น แล้วจึงดึงข้อมูล
 - **ทุกคำตอบที่เป็นจำนวน ต้องมีหน่วยกำกับเสมอ** (เช่น "1,240 รุ่น-สี" · "8,530 ชิ้น" · "315 SKU" · "12,450 ใบเสร็จ") และบอกขอบเขตที่กรอง (แบรนด์/หมวด/ช่วงวันที่) — 🚫 ห้ามปล่อยตัวเลขจำนวนลอย
-- CAST AS FLOAT → use `::float` for all KPIs
+- CAST AS FLOAT → use `CAST(... AS float)` for all KPIs (T-SQL)
 - 🟢🟡🔴 per Thresholds
 - ATV/UPT use direct SUM — 🚫 never use CASE WHEN ticket_count > 0
 - Member% includes all channels
