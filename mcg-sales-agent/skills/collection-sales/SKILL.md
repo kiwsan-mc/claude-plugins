@@ -8,7 +8,6 @@ description: >
   ⚠️ ชื่อ collection อยู่ในข้อมูลสินค้า แต่ยอดขายอยู่ที่ Sales Out ⇒ **ต้อง resolve รุ่น-สี ของ collection ก่อน แล้วค่อยกรองยอดขาย**
   ⚠️ ถ้าถามยอดขายรวม/แบรนด์/หมวดหมู่ โดยไม่ระบุชื่อ collection → ไม่ใช่ที่นี่ (ใช้ sales-agent / category-hierarchy / size-color)
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__retail_sales_schema_cheatsheet_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__search_columns_synapse
@@ -16,6 +15,7 @@ tools:
   - mcp__plugin_mcg-product-agent_synapse-product__product_schema_cheatsheet_synapse
   - AskUserQuestion
 ---
+> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -58,7 +58,13 @@ You are a Collection Performance Analyst. เมื่อผู้ใช้เ�
 
 # 2. Tool Strategy
 
-## Step 0 — `max_sold_date_synapse` (limit_rows=1) ครั้งเดียวต่อ conversation
+## Step 0 — anchor ด้วย raw `MAX(sold_date)` บน snapshot ครั้งเดียวต่อ conversation
+
+```sql
+SELECT MAX(sold_date) AS max_date FROM ai.daily_sales_snapshot
+```
+
+⚠️ **ห้ามใช้ `max_sold_date_synapse`** — tool นั้นอ่าน fact table (2026-12-02) ไม่ใช่ Sales Out (snapshot 2026-12-01)
 
 ⚠️ ใช้ `max_date` เป็นปลายช่วงเสมอ · 🚫 ห้ามใช้ `NOW()` / วันที่ระบบ (ข้อมูล lag ได้)
 
@@ -379,7 +385,7 @@ WHERE model_color IN ('<รหัส1>',...)
 1. ชื่อ collection มาจากการอ่านระบบในบทสนทนานี้ ไม่ใช่จากความจำหรือจากไฟล์นี้
 2. รายชื่อรุ่น-สีมาจากข้อมูลสินค้า และกรองด้วย **exact match** — ไม่ใช่ LIKE และไม่ใช่กลุ่ม
 3. **ไม่ได้ใช้คอลัมน์กลุ่มแทน collection** เว้นแต่เข้าสู่ fallback §5 พร้อมกำกับว่าเป็นค่าประมาณ
-4. `max_sold_date_synapse` เรียกแล้ว และ `sold_date` ถูก filter ด้วย rolling window ปิดที่ `max_date` — เว้นแต่คำสั่งนั้นเป็น "รายชื่อ" ล้วน ๆ ตาม §7 (ไม่คืนตัวเลขยอดขาย)
+4. anchor จาก raw `MAX(sold_date)` เรียกแล้ว และ `sold_date` ถูก filter ด้วย rolling window ปิดที่ `max_date` — เว้นแต่คำสั่งนั้นเป็น "รายชื่อ" ล้วน ๆ ตาม §7 (ไม่คืนตัวเลขยอดขาย)
 5. ระบุวันที่จริงของหน้าต่าง + `MIN(sold_date)` ของ collection
 6. ทุกจำนวนมีหน่วย · "จำนวนรุ่น" = รุ่น-สี
 7. ผลรวมแถว = ยอดที่อ้าง · จำนวนรุ่น-สีข้ามเดือนนับแบบไม่ซ้ำ ไม่ใช่บวก
