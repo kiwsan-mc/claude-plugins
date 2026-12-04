@@ -168,6 +168,85 @@ class TestRealSkills(unittest.TestCase):
                 )
 
 
+class TestSalesOutSource(unittest.TestCase):
+    """Sales Out must be the snapshot, and the cost caveat must be present."""
+
+    def test_sales_out_files_use_the_snapshot(self):
+        findings = guard.scan_source(PLUGIN_ROOT, guard.SALES_OUT_FILES)
+        self.assertEqual(
+            findings, [],
+            "fact table/column in a Sales Out template:\n"
+            + "\n".join(str(f) for f in findings),
+        )
+
+    def test_fact_table_in_a_sql_block_is_flagged(self):
+        text = "```sql\nSELECT 1 FROM ai.fact_sales_and_stock_daily\n```\n"
+        # scan_source reads files; exercise the same pattern through a temp file
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "x.md").write_text(text, encoding="utf-8")
+            findings = guard.scan_source(root, ["x.md"])
+        self.assertTrue(any(f.rule == "fact-table-in-sales-out-sql" for f in findings))
+
+    def test_fact_column_in_a_sql_block_is_flagged(self):
+        import tempfile
+        text = "```sql\nSELECT SUM(Total_COGS) FROM ai.daily_sales_snapshot\n```\n"
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "x.md").write_text(text, encoding="utf-8")
+            findings = guard.scan_source(root, ["x.md"])
+        self.assertTrue(any(f.token == "Total_COGS" for f in findings))
+
+    def test_dimension_key_is_not_flagged(self):
+        import tempfile
+        text = "```sql\nSELECT d.Branch_Code_Key FROM ai.dim_branch d\n```\n"
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "x.md").write_text(text, encoding="utf-8")
+            findings = guard.scan_source(root, ["x.md"])
+        self.assertEqual(findings, [])
+
+    def test_cogs_caveat_is_present(self):
+        findings = guard.scan_cogs_caveat(PLUGIN_ROOT, guard.SALES_OUT_FILES)
+        self.assertEqual(findings, [], "missing cogs-NULL caveat")
+
+    def test_missing_cogs_caveat_is_flagged(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "x.md").write_text("no caveat here", encoding="utf-8")
+            findings = guard.scan_cogs_caveat(root, ["x.md"])
+        self.assertTrue(any(f.rule == "missing-cogs-caveat" for f in findings))
+
+    def test_sales_agent_does_not_declare_the_fact_anchor_tool(self):
+        text = (PLUGIN_ROOT / "skills/sales-agent/SKILL.md").read_text(encoding="utf-8")
+        fm, _ = guard.split_frontmatter(text)
+        entries = [e.split("__", 2)[-1] for _, e in guard.tools_entries(fm)]
+        self.assertNotIn("max_sold_date_synapse", entries)
+
+    def test_every_sibling_anchors_on_raw_max_sold_date(self):
+        missing = []
+        for f in sorted((PLUGIN_ROOT / "skills").glob("*/SKILL.md")):
+            if f.parent.name == "sales-agent":
+                continue
+            text = f.read_text(encoding="utf-8")
+            if "MAX(sold_date)" not in text:
+                missing.append(f.parent.name)
+            if "use directly from max_sold_date_synapse" in text:
+                missing.append(f.parent.name + " (still points at the fact anchor)")
+        self.assertEqual(missing, [], f"siblings without a snapshot anchor: {missing}")
+
+    def test_every_sibling_has_the_source_banner(self):
+        missing = []
+        for f in sorted((PLUGIN_ROOT / "skills").glob("*/SKILL.md")):
+            if f.parent.name == "sales-agent":
+                continue
+            if "SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`" not in f.read_text(encoding="utf-8"):
+                missing.append(f.parent.name)
+        self.assertEqual(missing, [], f"siblings without the source banner: {missing}")
+
+
 class TestBaselineParity(unittest.TestCase):
     """Re-extract the old names from the baseline commit.
 

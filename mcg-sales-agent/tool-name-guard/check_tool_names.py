@@ -169,15 +169,101 @@ def main(argv: list[str]) -> int:
     fixture = load_fixture()
     targets = [Path(a) for a in argv[1:]] or [PLUGIN_ROOT / "skills"]
     findings = scan_paths(targets, fixture)
+    # The source checks always run against the plugin, whatever path was passed.
+    findings += scan_source(PLUGIN_ROOT, SALES_OUT_FILES)
+    findings += scan_cogs_caveat(PLUGIN_ROOT, SALES_OUT_FILES)
     if not findings:
-        print(f"clean: no old tool names in {len(iter_skill_files(targets))} file(s)")
+        print(
+            f"clean: no old tool names in {len(iter_skill_files(targets))} file(s); "
+            "Sales Out templates use the snapshot; cogs caveat present"
+        )
         return 0
     print(f"{len(findings)} finding(s):")
     for f in findings:
         print(f"  {f}")
-    print("\nReplace each old name with its mapped name from old_tool_names.json.")
+    print("\nReplace each old name with its mapped name from old_tool_names.json,")
+    print("and write Sales Out templates against ai.daily_sales_snapshot.")
     return 1
 
+
+
+
+# --- Source guard: Sales Out must be the snapshot, never the fact -------------
+
+SALES_OUT_FILES = [
+    "skills/sales-agent/SKILL.md",
+    "skills/sales-agent/references/query-templates.md",
+]
+
+# Column names that belong to ai.fact_sales_and_stock_daily. Their presence in a
+# fenced SQL block means a Sales Out template has been written against the fact.
+FACT_COLUMNS = [
+    "Date_Key",
+    "Price_After_Discount_Exclude_VAT",
+    "Total_COGS",
+    "Gross",
+    "Total_Quantity",
+    "Total_Discount_Exclude_VAT",
+]
+
+COGS_CAVEAT = "cogs not populated 2026-11-01"
+
+
+def _fenced_sql_blocks(text: str):
+    """Yield (start_line, block_text) for every fenced code block."""
+    lines = text.splitlines()
+    in_block = False
+    start = 0
+    buf: list[str] = []
+    for i, line in enumerate(lines, start=1):
+        if line.strip().startswith("```"):
+            if in_block:
+                yield start, "\n".join(buf)
+                in_block = False
+                buf = []
+            else:
+                in_block = True
+                start = i
+            continue
+        if in_block:
+            buf.append(line)
+
+
+def scan_source(root: Path, files: list[str]) -> list[Finding]:
+    """Fail when a Sales Out template names the fact table or a fact column."""
+    findings: list[Finding] = []
+    patterns = [
+        ("fact-table-in-sales-out-sql", re.compile(r"(?<![\w.])ai\.fact_sales_and_stock_daily(?![\w])")),
+    ]
+    for col in FACT_COLUMNS:
+        patterns.append(
+            ("fact-column-in-sales-out-sql",
+             re.compile(r"(?<![\w])" + re.escape(col) + r"(?![\w])"))
+        )
+    for rel in files:
+        p = root / rel
+        if not p.exists():
+            continue
+        text = p.read_text(encoding="utf-8")
+        for start, block in _fenced_sql_blocks(text):
+            for offset, line in enumerate(block.splitlines(), start=start + 1):
+                for rule, pat in patterns:
+                    m = pat.search(line)
+                    if m:
+                        findings.append(Finding(rel, offset, rule, m.group(0)))
+    return findings
+
+
+def scan_cogs_caveat(root: Path, files: list[str]) -> list[Finding]:
+    """Fail when the cogs-NULL caveat is missing from a Sales Out document."""
+    findings: list[Finding] = []
+    for rel in files:
+        p = root / rel
+        if not p.exists():
+            continue
+        if COGS_CAVEAT not in p.read_text(encoding="utf-8"):
+            findings.append(Finding(rel, 1, "missing-cogs-caveat", COGS_CAVEAT))
+    return findings
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv))

@@ -28,6 +28,18 @@ the `mcg-synapse` source. It is not the same alias string as `mcg-executive-agen
 both point at the same endpoint and key. The tool names inside the prefix are unchanged by the
 plugin alias — they are the `*_synapse` names below.
 
+## Source note (2026-12-03 final decision)
+
+Names and sources are two different questions:
+
+| Tool | Name is current? | Safe for Sales Out? |
+|---|---|---|
+| `sales_agent_synapse` | yes | **yes** — the snapshot path, raw SQL |
+| `retail_sales_schema_cheatsheet_synapse`, `search_columns_synapse` | yes | metadata only |
+| `max_sold_date_synapse` | yes | **no** — reads the fact table (2026-12-02), not the snapshot (2026-12-01) |
+| `dashboard_*`, `top_*`, `regional_*`, `ecom_*`, `geo_*`, `store_*`, `pricing_*`, `vendor_*`, `color_*`, `discount_*`, `mcl_*`, `sales_per_sqm_*`, `sales_by_gender_*`, `subchannel_*`, `top_models_*` | yes | **no** — all read the fact table |
+| `dim_*_list_synapse`, `dim_*_summary_synapse` | yes | dimension lookup only |
+
 ## Map
 
 | Old (Postgres, `mcg-toolbox-pg`) | New (`mcg-sales-out-agent`) |
@@ -83,10 +95,17 @@ Use instead:
 
 ## The screenshot case
 
-A screenshot from a live session showed the skill calling **`max_sold_date`**. The correct call is
-**`max_sold_date_synapse`**, with `limit_rows=1`. The old name resolves to nothing on
-`mcg-sales-out-agent`, so the freshness anchor silently fails and every downstream date is wrong.
-This is why the guard treats a bare old name in a prompt or example as a failure, not a typo.
+A screenshot from a live session showed the skill calling **`max_sold_date`**. The correct **name**
+is **`max_sold_date_synapse`**, with `limit_rows=1`. The old name resolves to nothing on
+`mcg-sales-out-agent`, so the call fails and every downstream date is wrong. This is why the guard
+treats a bare old name in a prompt or example as a failure, not a typo.
+
+⚠️ **The name is right, but the source is wrong for Sales Out.** `max_sold_date_synapse` reads
+`ai.fact_sales_and_stock_daily` and returns **2026-12-02**. Sales Out is
+`ai.daily_sales_snapshot`, whose latest date is **2026-12-01**. The Sales Out anchor is the raw
+query in `query-templates.md` QT-01 (`SELECT MAX(sold_date) FROM ai.daily_sales_snapshot`), not this
+tool. `sales-agent` no longer declares `max_sold_date_synapse`; the other skills must not use it as
+a Sales Out anchor either.
 
 ## Enforcement
 

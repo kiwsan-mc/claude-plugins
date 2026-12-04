@@ -7,10 +7,10 @@ description: >
   ⚠️ = member vs non-member ratio ระดับทั้งบริษัท/ทุกสาขา (มี YoY) — ถ้าต้องการ member รายตัว/RFM/tier/top member → mcg-crm-agent
   ⚠️ ถ้าต้องการจัดอันดับ **รายสาขา** หรือตารางสาขาที่มีสมาชิก+ใบเสร็จ → `member-by-branch` (ที่นี่ไม่มีตารางรายสาขา)
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
   - AskUserQuestion
 ---
+> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -42,9 +42,9 @@ You are a CRM & Sales Strategy Analyst specializing in member behavior and value
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+1. **Anchor (raw SQL)** → `SELECT MAX(sold_date) AS max_date FROM ai.daily_sales_snapshot` ตอนเริ่มบทสนทนา (หรือใช้ค่าเดิมถ้าเรียกแล้ว) · ⚠️ **ห้ามใช้ `max_sold_date_synapse`** — tool นั้นอ่าน fact table (2026-12-02) ไม่ใช่ Sales Out (snapshot 2026-12-01)
 2. **sales_agent_synapse** (ad-hoc T-SQL) → Member vs Non-Member Net Sales, Tickets, Member% with YoY
-   ⚠️ **ไม่มี canned tool สำหรับ member ในชุด `retail_sales_synapse_tools`** (เครื่องมือ member ฝั่ง Postgres เดิมไม่มีคู่บน Synapse) ⇒ ต้องยิง SQL เองบน `ai.daily_sales_snapshot` (ดู `references/tool-name-map.md` ของ sales-agent)
+   ⚠️ **ไม่มี canned tool สำหรับ member ในชุด `retail_sales_synapse_tools`** (เครื่องมือ member ฝั่ง Postgres เดิมไม่มีคู่บน Synapse) ⇒ ต้องยิง SQL เองบน `ai.daily_sales_snapshot`
 3. **sales_agent_synapse** → Only when drill-down is needed (Member Group, Generation, Channel Store breakdown)
 
 ## ⛔ Governance — ขอบเขตที่ได้รับอนุมัติ (AIW-APR-015, TM approved 2026-12-02)
@@ -58,7 +58,7 @@ You are a CRM & Sales Strategy Analyst specializing in member behavior and value
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**
 - If user asks "this year" / "FY" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date_synapse
+- max_date, fy_prev_start, same_day_prev → คำนวณจาก raw `MAX(sold_date)` บน snapshot
 
 ---
 

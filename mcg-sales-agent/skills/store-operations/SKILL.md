@@ -5,13 +5,13 @@ description: >
   "store lifecycle" "Active/Inactive" "opening date" "cluster" "store size"
   Analyze store ramp-up, lifecycle, cluster comparison
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__store_cluster_comparison_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_list_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_summary_synapse
   - AskUserQuestion
 ---
+> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -33,12 +33,22 @@ You are a Retail Operations Strategist specializing in store analysis.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **max_sold_date_synapse** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
-2. **store_cluster_comparison_synapse** → Cluster comparison + Avg Sales per Branch by Space Range — ⚠️ **ไม่มี ATV/Ticket** (fact table ไม่มีคีย์ใบเสร็จ)
+1. **Anchor (raw SQL)** → `SELECT MAX(sold_date) AS max_date FROM ai.daily_sales_snapshot` ตอนเริ่มบทสนทนา (หรือใช้ค่าเดิมถ้าเรียกแล้ว) · ⚠️ **ห้ามใช้ `max_sold_date_synapse`** — tool นั้นอ่าน fact table (2026-12-02) ไม่ใช่ Sales Out (snapshot 2026-12-01)
+2. **Snapshot Sales Out (raw `sales_agent_synapse`) — the only Sales Out path** → เปรียบเทียบ cluster.
+   ⚠️ `store_cluster_comparison_synapse` เป็น **fact-based** (อ่าน `ai.fact_sales_and_stock_daily`) ⇒ **ห้ามใช้ตัวเลขของ tool นี้ในคำตอบ Sales Out**
+   ```sql
+SELECT cluster, space_range,
+  COUNT(DISTINCT branch_code) AS branches,
+  SUM(CAST(total_exc_vat_price AS float)) AS ns,
+  SUM(CAST(total_exc_vat_price AS float)) / NULLIF(COUNT(DISTINCT branch_code),0) AS avg_sales_per_branch
+FROM ai.daily_sales_snapshot
+WHERE sold_date BETWEEN '<start>' AND '<end>' AND main_channel = 'OFFLINE'
+GROUP BY cluster, space_range ORDER BY ns DESC
+   ```
 3. **sales_agent_synapse** → Only when Store Status, New Stores list, ATV, or lifecycle detail is needed
 
 ## Date Params Mapping:
-- fy_curr_start + max_date → use directly from max_sold_date_synapse
+- fy_curr_start + max_date → คำนวณจาก raw `MAX(sold_date)` บน snapshot (ไม่ใช่ `max_sold_date_synapse`)
 
 ---
 

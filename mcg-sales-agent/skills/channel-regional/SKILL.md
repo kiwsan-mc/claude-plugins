@@ -5,7 +5,6 @@ description: >
   "regional ratio" "Heatmap" "Heat map" "province" Sales by region. Analyze Regional x Channel
   with Stock Allocation recommendations
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__max_sold_date_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__regional_sales_yoy_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_list_synapse
@@ -13,6 +12,7 @@ tools:
   - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_channel_list_synapse
   - AskUserQuestion
 ---
+> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -28,7 +28,7 @@ tools:
 ### 🧮 กระทบยอด + แหล่งป้ายภูมิภาค + ความยาวคำตอบ (บังคับ — จากเคสจริง 2026-09-30)
 
 - 🧮 **กระทบยอดก่อนรายงาน** — ผลรวมของทุกแถวในตารางต้องเท่ากับ "ยอดรวมทั้งบริษัท" ที่ tool เดียวกันคืน · ถ้าไม่เท่า = **join ซ้ำแถว (fan-out) / grain ผิด** ⇒ ห้ามรายงาน (เคสจริง: ผลรวมของตารางภูมิภาคสูงกว่ายอดจริงหลายสิบเท่า ขณะที่ตารางจังหวัดในคำตอบเดียวกันถูก) · ⚠️ ห้ามลอกตัวเลขจากไฟล์นี้ — ข้อมูลเปลี่ยนทุกวัน ให้อ่านค่าจริงจาก tool
-- 🗺️ **ป้ายภูมิภาคต้องมาจาก branch master** — 🚫 ห้ามใช้ป้ายภูมิภาค "ต่อแถว" ของตารางยอดขาย (มีชื่อเก่า/ใหม่ปนกัน ⇒ แถวชื่อเก่าจะเหลือยอดเพียงบางส่วนของช่วง อ่านเป็น "ยอดตกก้อนใหญ่" ทั้งที่ไม่มีอะไรหาย) · ✅ ใช้ canned tool ที่จัดภูมิภาคให้แล้วก่อน (`regional_sales_yoy_synapse`) ไม่ต้องเขียน GROUP BY เอง
+- 🗺️ **ป้ายภูมิภาคต้องมาจาก branch master** — 🚫 ห้ามใช้ป้ายภูมิภาค "ต่อแถว" ของตารางยอดขาย (มีชื่อเก่า/ใหม่ปนกัน ⇒ แถวชื่อเก่าจะเหลือยอดเพียงบางส่วนของช่วง อ่านเป็น "ยอดตกก้อนใหญ่" ทั้งที่ไม่มีอะไรหาย) · ✅ จัดกลุ่มด้วย `ai.dim_branch.Regional_Text` (raw SQL บน snapshot) ตาม `../sales-agent/references/query-templates.md` QT-09 · ⚠️ `regional_sales_yoy_synapse` เป็น **fact-based — ห้ามใช้เป็นยอด Sales Out**
 - 🚫 **ห้ามวางชื่อเก่าและชื่อใหม่ในตารางเดียวกัน** (แม้มี footnote) — ถ้าจำเป็นให้แยกตาราง + กำกับว่าเทียบข้ามชุดไม่ได้
 - 🔀 **ป้ายภูมิภาคของแต่ละระบบไม่เหมือนกัน (คนละชุดคำ)** — 🚫 ห้ามเทียบชื่อภูมิภาคข้ามระบบ/ข้ามแหล่ง ให้เทียบ **ยอดรวม** แทน
 - ⏱️ **จำกัดการเรียก tool ≤ 4–6 ครั้งต่อคำถาม** · ถ้าผู้ใช้ถาม "เสร็จยัง" ให้ **สรุปเท่าที่มีทันที** แล้วค่อยเสนอเพิ่ม — 🚫 ห้ามยิง query ต่อเงียบ ๆ
@@ -46,8 +46,23 @@ branch ที่ไม่มีป้าย + ONLINE → 'Online' · branch ท�
 
 ## Step 2 — Regional x Main Channel
 
-### ทางแรก (แนะนำ) — ใช้ canned tool
-เรียก `regional_sales_yoy_synapse(fy_curr_start, fy_prev_start, max_date, same_day_prev)` — tool นั้น join `ai.dim_branch` เองและคืน Net Sales + YoY + Margin% ต่อภูมิภาค · ⚠️ tool นี้ **ไม่คืน Ticket/ATV** (fact table ไม่มีคีย์ใบเสร็จ)
+### ทางแรก (แนะนำ) — raw SQL บน snapshot
+ยิง raw SQL บน snapshot แล้ว join `ai.dim_branch` เพื่อเอาป้ายภูมิภาค (QT-09): `SUM(CAST(total_exc_vat_price AS float))` ต่อ `Regional_Text` + `main_channel` · ⚠️ **ห้ามใช้ `regional_sales_yoy_synapse` เป็นยอด Sales Out** — tool นั้นอ่าน fact table (คนละ population)
+```sql
+SELECT CASE WHEN b.Regional_Text IS NULL AND f.main_channel = 'ONLINE' THEN 'Online'
+            WHEN b.Regional_Text IS NULL THEN 'Other'
+            ELSE RTRIM(b.Regional_Text) END AS regional,
+  SUM(CAST(f.total_exc_vat_price AS float)) AS ns
+FROM ai.daily_sales_snapshot f
+OUTER APPLY (SELECT TOP (1) d.Regional_Text FROM ai.dim_branch d
+  WHERE d.Branch_Code_Key = f.branch_code
+  ORDER BY CASE WHEN TRIM(COALESCE(d.Regional_Text,'')) <> '' THEN 0 ELSE 1 END) b
+WHERE f.sold_date BETWEEN '<start>' AND '<end>'
+GROUP BY CASE WHEN b.Regional_Text IS NULL AND f.main_channel = 'ONLINE' THEN 'Online'
+              WHEN b.Regional_Text IS NULL THEN 'Other'
+              ELSE RTRIM(b.Regional_Text) END
+ORDER BY ns DESC
+```
 
 ### ทางที่สอง — เขียนเอง (ใช้เฉพาะเมื่อ canned tool ไม่พอ)
 ⚠️ **Performance Rule — CTEs forbidden — write direct query**:
@@ -77,9 +92,9 @@ GROUP BY
 ORDER BY ns_curr DESC
 ```
 > ⚠️ ใช้ `Regional_Text` จาก branch master — 🚫 ห้ามใช้ `regional_text` ที่ติดมากับแถวยอดขาย (ดูข้อ 1–3 ด้านบน)
-> ⚠️ **ห้าม hardcode ปีในเงื่อนไข** — ต้องดึง `fy_curr_start` / `fy_prev_start` / `same_day_prev` จาก `max_sold_date_synapse` ทุกครั้ง (กฎเดียวกับ sales-agent) ไม่งั้นพอขึ้นปีใหม่คำตอบจะเงียบ ๆ ผิด
+> ⚠️ **ห้าม hardcode ปีในเงื่อนไข** — ต้องดึง `max_date` จาก raw `MAX(sold_date)` บน snapshot แล้วคำนวณ `fy_curr_start` / `fy_prev_start` / `same_day_prev` ทุกครั้ง (ห้ามใช้ `max_sold_date_synapse` — เป็น fact) (กฎเดียวกับ sales-agent) ไม่งั้นพอขึ้นปีใหม่คำตอบจะเงียบ ๆ ผิด
 
-Calculate: Net Sales (฿), Sales Ratio%, Margin%, Qty (ชิ้น) · ⚠️ **Tickets ไม่มีใน `regional_sales_yoy_synapse`** — ถ้าต้องใช้ ให้ยิง ad-hoc `sales_agent_synapse` (`ticket_count`) แล้วกำกับแหล่ง
+Calculate: Net Sales (฿), Sales Ratio%, Margin%, Qty (ชิ้น) · ⚠️ **Tickets ไม่มีใน `regional_sales_yoy_synapse`** (และ tool นั้นเป็น fact-based) — ยิง `sales_agent_synapse` บน snapshot (`ticket_count`) แล้วกำกับแหล่ง
 
 ถ้าคำตอบต้องมี «จำนวนรุ่น» → GROUP BY `model_color` แล้วนับเป็น «จำนวนรุ่น-สี» เท่านั้น — ห้ามนับ `model` แทน (รุ่น-สี ≠ รุ่น ≠ SKU) และติดหน่วยทุกครั้งที่ตอบเป็นจำนวน
 
