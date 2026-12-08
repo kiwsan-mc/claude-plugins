@@ -193,6 +193,7 @@ def main(argv: list[str]) -> int:
 SALES_OUT_FILES = [
     "skills/sales-agent/SKILL.md",
     "skills/sales-agent/references/query-templates.md",
+    "skills/sales-agent/references/synapse-sql-usage.md",
 ]
 
 # Column names that belong to ai.fact_sales_and_stock_daily. Their presence in a

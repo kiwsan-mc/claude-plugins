@@ -62,9 +62,11 @@ Derive `month_start` / FY ranges from `max_date` in T-SQL (see §7) or use `refe
 
 ## Tool Selection:
 - **Fixed measure tools are fact-based → they are NOT Sales Out.** `dashboard_*`, `top_*`, `regional_*`, `ecom_*`, `geo_*`, `store_*`, `pricing_*`, `vendor_*`, `color_*`, `discount_*`, `mcl_*`, `sales_per_sqm_*`, `sales_by_gender_*`, `subchannel_*`, `top_models_*` read `ai.fact_sales_and_stock_daily`. **Never use one for a Sales Out number.**
-- **Sales Out answers use raw `sales_agent_synapse` on `ai.daily_sales_snapshot`.** Templates: `references/query-templates.md`.
+- **Sales Out answers use raw `sales_agent_synapse` on `ai.daily_sales_snapshot`.** Templates: `references/query-templates.md`. Tool names, columns and T-SQL syntax: `references/synapse-sql-usage.md`.
 - Dimension lookups may use `dim_branch_list_synapse` / `dim_product_list_synapse` / `dim_channel_list_synapse` / `dim_vendor_list_synapse` / `dim_salesman_list_synapse` / `dim_branch_summary_synapse` / `dim_product_summary_synapse` — they read only `ai.dim_article` / `ai.dim_branch`.
 - If unsure about column name → `retail_sales_schema_cheatsheet_synapse` (once) / `search_columns_synapse`.
+
+⚠️ **Dashboard:** the screenshot's 4 Dec freshness, 1.756B vs 1.810B, "no ticket_count", region labels, branch code+name and model code are `ai.fact_sales_and_stock_daily` figures, not the Sales Out snapshot; if the dashboard switches to `ai.daily_sales_snapshot`, re-run it and do not carry those fact numbers or labels over.
 
 ---
 
