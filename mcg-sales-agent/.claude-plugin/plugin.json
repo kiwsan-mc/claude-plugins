@@ -1,7 +1,7 @@
 {
   "name": "mcg-sales-agent",
-  "description": "MC Group Data Analyst Agent — ถามข้อมูลยอดขาย (Sales Out) Retail/Fashion ผ่าน MCP tools ของ mcg-sales-out-agent (Synapse) (sales_agent_synapse, retail_sales_schema_cheatsheet_synapse) บนตาราง ai.daily_sales_snapshot. Sales Out = snapshot (sales rows only); ai.fact_sales_and_stock_daily is a separate population and is not Sales Out. cogs/standard_cost_adj are NULL from 2026-11-01, so margin for that period is [MISSING]. ใช้เมื่อ user ถามเรื่องยอดขาย, Sales Out, สินค้า, แนวโน้ม, สมาชิก, หรือ KPI ของ MC Group",
-  "version": "6.2.0",
+  "description": "MC Group Data Analyst Agent — ถามข้อมูลยอดขาย (Sales Out) Retail/Fashion ผ่าน MCP tools (sales_agent, pg_describe_table). ใช้เมื่อ user ถามเรื่องยอดขาย, Sales Out, สินค้า, แนวโน้ม, สมาชิก, หรือ KPI ของ MC Group",
+  "version": "5.24.1",
   "author": {
     "name": "MC Group AI Platform",
     "email": "ai-platform@mcjeans.com"

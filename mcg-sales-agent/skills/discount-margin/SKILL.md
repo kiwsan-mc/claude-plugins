@@ -5,12 +5,12 @@ description: >
   "Profitability" "High Risk" "high discount" "low margin" "discount control"
   Analyze Discount% vs Margin% by Category/Product Type with Zone 🟢🟡🔴
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__discount_margin_by_category_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__discount_margin_by_category
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_summary
   - AskUserQuestion
 ---
-> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -32,33 +32,21 @@ You are a Financial & Planning Analyst specializing in Discount & Profitability.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **Anchor (raw SQL)** → `SELECT MAX(sold_date) AS max_date FROM ai.daily_sales_snapshot` ตอนเริ่มบทสนทนา (หรือใช้ค่าเดิมถ้าเรียกแล้ว) · ⚠️ **ห้ามใช้ `max_sold_date_synapse`** — tool นั้นอ่าน fact table (2026-12-02) ไม่ใช่ Sales Out (snapshot 2026-12-01)
-2. **Snapshot Sales Out (raw `sales_agent_synapse`) — the only Sales Out path** → Discount% / Margin% by category.
-   ⚠️ `discount_margin_by_category_synapse` เป็น **fact-based** (อ่าน `ai.fact_sales_and_stock_daily`) ⇒ **ห้ามใช้ตัวเลขของ tool นี้ในคำตอบ Sales Out**
-   ```sql
-SELECT ISNULL(category,'Unknown') AS category,
-  SUM(CAST(total_discount_amount AS float)) / NULLIF(SUM(CAST(price_sign AS float)),0) * 100 AS discount_pct,
-  CASE WHEN COUNT(cogs) = COUNT(*) THEN
-    (SUM(CAST(total_exc_vat_price AS float)) - SUM(CAST(cogs AS float)))
-    / NULLIF(SUM(CAST(total_exc_vat_price AS float)),0) * 100
-  END AS margin_pct
-FROM ai.daily_sales_snapshot
-WHERE sold_date BETWEEN '<start>' AND '<end>'
-GROUP BY ISNULL(category,'Unknown') ORDER BY discount_pct DESC
-   ```
-3. **sales_agent_synapse** → Only when drill-down to Product Type level or High Risk Zone detail is needed
+1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **discount_margin_by_category** → Discount% + Margin% by Category with YoY (pass date params from step 1)
+3. **sales_agent** → Only when drill-down to Product Type level or High Risk Zone detail is needed
 
 ## ⚠️ Count Units (จำนวน) — เฉพาะ skill นี้
 
-- ✅ **`dim_product_summary_synapse` คืน `sku_count` + `model_count` + `model_color_count`** — ตัวสุดท้ายคือ "จำนวนรุ่น-สี" ที่ผู้ใช้หมายถึง ⇒ ใช้ `model_color_count` ตอบ "จำนวนรุ่น" ได้
-  · 🚫 ห้ามเอา `sku_count` หรือ `model_count` มาตอบเป็น "จำนวนรุ่น" · ถ้าต้องการนับจากข้อมูลยอดขาย ให้นับ `COUNT(DISTINCT model_color)` ผ่าน `sales_agent_synapse`
+- ⚠️ **`dim_product_summary` คืนแค่ `sku_count` (SKU) + `model_count` (รุ่น) — ไม่มีจำนวน "รุ่น-สี"** → 🚫 ห้ามเอา `model_count` มาตอบเป็น "จำนวนรุ่น"
+  · **"จำนวนรุ่น" = จำนวน "รุ่น-สี" (`model_color`)** เสมอ — ไม่ใช่รุ่น (`model`) และไม่ใช่ SKU (`item_code`) · ถ้าต้องการจำนวนรุ่น-สี ให้นับ `COUNT(DISTINCT model_color)` ผ่าน `sales_agent`
   · "จำนวน" / "กี่" ที่ไม่ระบุหน่วย → **ถามกลับก่อน** ว่า SKU / รุ่น-สี / ชิ้น 🚫 ห้ามเดาแล้วตอบตัวเลขเดียว · ทุกคำตอบที่เป็นจำนวนต้องระบุ **หน่วย + ขอบเขตที่กรอง**
   (SKU ≠ รุ่น ≠ รุ่น-สี — กฎเต็มอยู่ในไฟล์แม่ § กฎการนับจำนวน)
 
 ## Date Params Mapping:
 - If user asks "this month" → fy_curr_start = **month_start**
 - If user asks "this year" / "FY" → fy_curr_start = **fy_curr_start**
-- max_date, fy_prev_start, same_day_prev → คำนวณจาก raw `MAX(sold_date)` บน snapshot (ไม่ใช่ `max_sold_date_synapse`)
+- max_date, fy_prev_start, same_day_prev → use directly from max_sold_date
 
 ---
 
@@ -66,9 +54,9 @@ GROUP BY ISNULL(category,'Unknown') ORDER BY discount_pct DESC
 
 | KPI | Formula (v2) |
 |-----|----------|
-| Net Sales | `CAST(SUM(total_exc_vat_price) AS float)` |
-| Discount% | `CAST(SUM(total_discount_amount) AS float) / NULLIF(CAST(SUM(price_sign) AS float), 0) * 100` |
-| Margin% | `(CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100` |
+| Net Sales | `SUM(total_exc_vat_price)::float` |
+| Discount% | `SUM(total_discount_amount)::float / NULLIF(SUM(price_sign)::float, 0) * 100` |
+| Margin% | `(SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100` |
 
 ---
 

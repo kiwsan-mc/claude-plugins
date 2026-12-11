@@ -12,10 +12,8 @@ Criteria (from the rule block in every SKILL.md, section 1):
   2. a token ending in _synapse / _count / _key / _model / _color / _quantity
   3. a SQL function name
   4. a snake_case or Pascal_Snake column name
-  5. a tool or MCP server name (`mcg-toolbox*`, `mcg-sales-out-agent`, `synapse-sales`,
-     the Synapse tool names)
+  5. a tool or MCP server name
   6. a platform or system name
-  7. a table or object name (the retired Postgres source, the Synapse objects)
 
 Usage:
     python check_answer_terms.py draft.md
@@ -47,25 +45,11 @@ PLATFORM = re.compile(
 )
 
 TOOL_OR_SERVER = re.compile(
-    r"(?<![\w-])(mcg-toolbox[a-z-]*|mcg-sales-out-agent|synapse-sales|synapse_sales|"
-    r"mcg_sales_agent_wrapper|"
-    r"plugin_integration_hook|sales_agent_synapse|retail_sales_schema_cheatsheet_synapse|"
-    r"search_columns_synapse|describe_table_synapse|"
-    r"pg_describe_table|pg_list_tables|pg_search_columns|"
-    r"max_sold_date_synapse|max_member_date_synapse|"
+    r"(?<![\w-])(mcg-toolbox[a-z-]*|mcg_sales_agent_wrapper|plugin_integration_hook|"
+    r"pg_describe_table|pg_list_tables|max_sold_date|max_member_date_synapse|"
     r"member_sales_agent_synapse|member_lifecycle_synapse|member_basket_synapse|"
     r"member_promotion_synapse|member_vs_nonmember|member_crm_schema_cheatsheet_synapse|"
     r"AskUserQuestion)(?![\w-])",
-    re.IGNORECASE,
-)
-
-# Table/object names. A snake_case identifier is already caught by rule 4, but the
-# retired Postgres source and the two Synapse objects are called out by name so a
-# footer that names them fails on rule 7, not only on rule 4.
-TABLE_OR_OBJECT = re.compile(
-    r"(?<![\w.])(mcg_aiplatform_sales|daily_sales_snapshot|"
-    r"fact_sales_and_stock_daily|poc_fact_sales_with_crm|dim_article|dim_branch)"
-    r"(?![\w])",
     re.IGNORECASE,
 )
 
@@ -77,7 +61,6 @@ CHECKS: list[tuple[str, re.Pattern[str]]] = [
     ("identifier (rule 4)", IDENTIFIER),
     ("tool or mcp name (rule 5)", TOOL_OR_SERVER),
     ("platform name (rule 6)", PLATFORM),
-    ("table or object name (rule 7)", TABLE_OR_OBJECT),
     ("raw-sql mention", RAW_SQL),
 ]
 
