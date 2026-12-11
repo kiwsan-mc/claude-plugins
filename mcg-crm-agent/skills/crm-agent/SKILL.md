@@ -246,7 +246,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 2. **Member penetration ต่างกันตาม channel** — ดู OFFLINE vs ONLINE จาก `main_channel` · **อ่านค่าจริงจาก tool เป็นราย channel ทุกครั้ง** 🚫 อย่าแยก TIKTOK/SHOPEE/LAZADA จากคอลัมน์นี้ เพราะ `main_channel` มีแค่ OFFLINE/ONLINE; platform ต้องใช้ `dim_branch.Channel_Store_Sub_2` (ยังไม่มี tool)
 3. **ไม่มี COGS** → คำนวณ margin% แบบ COGS ไม่ได้ · `Margin` มีบน fact row แต่ต้องตรวจนิยามก่อนใช้
 4. **ครอบคลุม 596 สาขา / 76 จังหวัด** (เกือบทั้งประเทศ) — แต่ยังเป็นคนละ population กับ Sales Out · ต้องระบุแหล่ง/ขอบเขตทุกคำตอบ (อ่านจำนวนจริงจาก tool)
-5. **Province / regional ใช้ได้** · `Head_Count_Ticket` / `Count_Sku_Ticket` / `Count_Promotion_Ticket` / `Group_Bill_CRM` เป็น **0/1 flag** ไม่ใช่จำนวน · `Province_Analysis` / `Reference_Code` ไม่มีบนตารางจริง
+5. **Province / regional ใช้ได้** · `Head_Count_Ticket` เป็น **net ticket flag**: `+1` หนึ่งแถวต่อใบขาย, `-1` หนึ่งแถวต่อใบคืน, `0` ที่เหลือ → `SUM` = **net tickets** (ใบขาย − ใบคืน) · 🚫 ไม่ใช่ `COUNT(DISTINCT Code)` (gross invoices) และไม่ใช่จำนวนชิ้นต่อ line · ⚠️ **ห้ามใส่ filter ระดับ line** (category / `Article_Text` / gender / brand) เพราะ flag อยู่บน line เดียวต่อใบโดยไม่เจาะจงสินค้า — filter จะตัดแถวที่ถือ flag ทิ้งและยอดจะขาด; filter ระดับใบ (branch / channel / region / date / member) ปลอดภัย · `Count_Sku_Ticket` / `Count_Promotion_Ticket` / `Group_Bill_CRM` ยังเป็น **0/1 flag** ไม่ใช่จำนวน · `Province_Analysis` / `Reference_Code` ไม่มีบนตารางจริง
 6. **Demographic** — `crm_gender` / `Generartion` อยู่บน fact row แล้ว (coverage ไม่ครบ 100%); `Member_Tier` มีแค่ `Standard`; ถ้าต้องการ tier จริงใช้ `member_by_demographic_synapse` (silver) และอ่าน coverage จาก tool
 
 ---
@@ -257,15 +257,19 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 |-----|-----------------|
 | Net Sales | `SUM(CAST(Price_After_Discount_Exclude_VAT AS float))` |
 | Qty (จำนวนชิ้น) | `SUM(CAST(Quantity AS float))` |
-| Tickets | `COUNT(DISTINCT Code)` |
+| Tickets (net) | `SUM(CAST(Head_Count_Ticket AS int))` — **net tickets** (ใบขาย − ใบคืน) · ใช้ `COUNT(DISTINCT Code)` (gross invoices) เฉพาะเมื่อคำถามถามถึง **"จำนวนใบที่ออก"** ชัดเจนเท่านั้น |
 | Members | `COUNT(DISTINCT Customer_Code)` |
-| ATV | `SUM(CAST(Price_After_Discount_Exclude_VAT AS float)) / NULLIF(COUNT(DISTINCT Code), 0)` |
-| UPT | `SUM(CAST(Quantity AS float)) / NULLIF(COUNT(DISTINCT Code), 0)` |
-| **ส่วนลด (ยอดรวม)** | **`SUM(CAST(Gross - Price_After_Discount_Exclude_VAT AS float))`** — 🔴 ใช้สูตรนี้เมื่อพูดถึง "ส่วนลด" |
+| ATV | `SUM(CAST(Price_After_Discount_Exclude_VAT AS float)) / NULLIF(SUM(CAST(Head_Count_Ticket AS int)), 0)` |
+| UPT | `SUM(CAST(Quantity AS float)) / NULLIF(SUM(CAST(Head_Count_Ticket AS int)), 0)` |
+| **ส่วนลด (ยอดรวม)** | **`SUM(CAST(Gross AS float)) - SUM(CAST(Price_After_Discount_Exclude_VAT AS float))`** — 🔴 ใช้สูตรนี้เมื่อพูดถึง "ส่วนลด" |
 | ส่วนลดเฉพาะสมาชิก (CRM) | `SUM(CAST(CASE WHEN Discount_Code_Key LIKE '25%' OR Discount_Code_Key LIKE '26%' THEN Gross - Price_After_Discount_Exclude_VAT ELSE 0 END AS float))` — เป็น **proxy** ไม่ใช่คอลัมน์แยก |
 | Discount% | `SUM(CAST(Gross - Price_After_Discount_Exclude_VAT AS float)) / NULLIF(SUM(CAST(Gross AS float)), 0) * 100` |
 | SKU (จำนวน SKU) | `COUNT(DISTINCT f.Article_Key)` |
 | รุ่น-สี (จำนวนรุ่น) | `COUNT(DISTINCT a.Article_Model_Color)` — ⚠️ ต้อง join `ai.dim_article a ON f.Article_Key = a.Article_Key` ก่อน เพราะ `Article_Model_Color` ไม่ได้อยู่บน fact row · "รุ่น" ในคำถามธุรกิจ = **"รุ่น-สี"** เท่านั้น 🚫 ไม่ใช่ `Article_Model` และไม่ใช่ `Article_Key` — อ่านจำนวนจริงจาก tool |
+
+**หมายเหตุ:**
+- ทุก measure ในตารางนี้ **ตัดรายการ `Article_Text = 'Transportation income'` ออก** (`AND (Article_Text IS NULL OR Article_Text <> 'Transportation income')`)
+- `member_kpi_overview_synapse` ใช้สูตรตามตารางนี้แล้ว · `member_ticket_atv_synapse` / `member_frequency_synapse` / `member_top_members_synapse` **ยังใช้ `COUNT(DISTINCT Code)`** (gross invoices) จนกว่าจะ align — 🚫 อย่าเอาจำนวน tickets จาก tool เหล่านั้นมาเทียบกับ net tickets โดยไม่บอก user ว่าเป็นคนละนิยาม
 
 ---
 
