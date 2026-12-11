@@ -6,13 +6,14 @@ description: >
   Analyze vendor performance, cost structure, supply timeline
   ⚠️ ที่นี่ = ผลงาน/ต้นทุนของ vendor — ถ้าหมายถึง "GR"/"goods receipt"/การรับของเข้า → mcg-inventory-agent (po-intake)
   ที่นี่ไม่ตอบปริมาณรับเข้า (PO/GR/still-to-deliver) และถ้าถูกถาม "รับของเข้าเท่าไหร่" / "Sales In" → ตอบเป็นจำนวนชิ้น (qty) เป็นตัวเลขหลักเท่านั้น ห้ามยกมูลค่า (บาท / PO value / COGS) ขึ้นนำ — มูลค่าแสดงเมื่อผู้ใช้ถามเรื่องมูลค่าเอง
+
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__vendor_ranking_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_vendor_list_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__vendor_ranking
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_vendor_list
   - AskUserQuestion
 ---
-> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -34,44 +35,33 @@ You are a Supply Chain Analyst specializing in vendor performance analysis.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **Anchor (raw SQL)** → `SELECT MAX(sold_date) AS max_date FROM ai.daily_sales_snapshot` ตอนเริ่มบทสนทนา (หรือใช้ค่าเดิมถ้าเรียกแล้ว) · ⚠️ **ห้ามใช้ `max_sold_date_synapse`** — tool นั้นอ่าน fact table (2026-12-02) ไม่ใช่ Sales Out (snapshot 2026-12-01)
-2. **Snapshot Sales Out (raw `sales_agent_synapse`) — the only Sales Out path** → Top 10 vendor.
-   ⚠️ `vendor_ranking_synapse` เป็น **fact-based** (อ่าน `ai.fact_sales_and_stock_daily`) ⇒ **ห้ามใช้ตัวเลขของ tool นี้ในคำตอบ Sales Out**
-   ```sql
-SELECT TOP (10) vendor_no, vendor_name,
-  SUM(CAST(total_exc_vat_price AS float)) AS ns,
-  SUM(CAST(total_quantity AS float)) AS qty,
-  COUNT(DISTINCT item_code) AS sku_count
-FROM ai.daily_sales_snapshot
-WHERE sold_date BETWEEN '<start>' AND '<end>' AND vendor_name IS NOT NULL
-GROUP BY vendor_no, vendor_name ORDER BY ns DESC
-   ```
-3. **sales_agent_synapse** → Only when Cost Structure detail or vendor-specific drill-down is needed
+1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **vendor_ranking** → Top 10 Vendors + Net Sales, COGS, จำนวนชิ้น (qty/total_quantity), จำนวน SKU (item_code), Margin% — tool นี้ไม่มีตัวนับรุ่น-สี ถ้าผู้ใช้ถาม "จำนวนรุ่น" ต้องดึงจำนวนรุ่น-สี (model_color) ผ่าน sales_agent (ดู SQL Step 2) และระบุหน่วยทุกครั้ง
+3. **sales_agent** → Only when Cost Structure detail or vendor-specific drill-down is needed
 
 ## Date Params Mapping:
-- fy_curr_start + max_date → คำนวณจาก raw `MAX(sold_date)` บน snapshot (ไม่ใช่ `max_sold_date_synapse`)
+- fy_curr_start + max_date → use directly from max_sold_date
 
 ---
 
 ## Step 2 — Vendor Performance Ranking
 
 ```sql
-SELECT TOP (10)
+SELECT
   vendor_no, vendor_name,
-  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
-  CAST(SUM(cogs) AS float) AS total_cogs,
-  CAST(SUM(total_quantity) AS float) AS qty,
+  SUM(total_exc_vat_price)::float AS net_sales,
+  SUM(cogs)::float AS total_cogs,
+  SUM(total_quantity)::float AS qty,
   COUNT(DISTINCT item_code) AS sku_count,
   COUNT(DISTINCT model_color) AS model_color_count,
-  (CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100 AS margin_pct
-FROM ai.daily_sales_snapshot
+  (SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100 AS margin_pct
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND vendor_name IS NOT NULL
 GROUP BY vendor_no, vendor_name
 ORDER BY net_sales DESC
+LIMIT 10
 ```
-
-> ⚠️ T-SQL ใช้ `TOP (10)` ในรายการ SELECT — ไม่มี `LIMIT` · ถ้าจะใช้ `standard_cost_adj` ให้ยืนยันชื่อคอลัมน์กับ `retail_sales_schema_cheatsheet_synapse` ก่อน
 
 > นับหน่วยให้ตรง: `sku_count` = จำนวน SKU (item_code) · `model_color_count` = จำนวนรุ่น-สี (model_color) · `qty` = จำนวนชิ้น — "จำนวนรุ่น" ของผู้ใช้ = รุ่น-สี (model_color) เท่านั้น ไม่ใช่ item_code และไม่ใช่ model · ถ้าผู้ใช้ถาม "จำนวน"/"กี่" ลอย ๆ ต้องถามกลับก่อนว่านับเป็น SKU / รุ่น-สี / ชิ้น (ดู § กฎการนับจำนวน ของ skill แม่)
 
@@ -80,20 +70,19 @@ ORDER BY net_sales DESC
 ## Step 3 — Cost Structure by Vendor
 
 ```sql
-SELECT TOP (10)
+SELECT
   vendor_name,
-  CAST(SUM(cogs) AS float) AS total_cogs,
-  CAST(SUM(cogs) AS float) / NULLIF(CAST(SUM(total_quantity) AS float), 0) AS avg_cost_per_unit,
-  CAST(SUM(standard_cost_adj) AS float) / NULLIF(CAST(SUM(total_quantity) AS float), 0) AS avg_std_cost,
-  (CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100 AS margin_pct
-FROM ai.daily_sales_snapshot
+  SUM(cogs)::float AS total_cogs,
+  SUM(cogs)::float / NULLIF(SUM(total_quantity)::float, 0) AS avg_cost_per_unit,
+  SUM(standard_cost_adj)::float / NULLIF(SUM(total_quantity)::float, 0) AS avg_std_cost,
+  (SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100 AS margin_pct
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND vendor_name IS NOT NULL
 GROUP BY vendor_name
 ORDER BY total_cogs DESC
+LIMIT 10
 ```
-
-> ⚠️ T-SQL ใช้ `TOP (10)` ในรายการ SELECT — ไม่มี `LIMIT`
 
 ---
 

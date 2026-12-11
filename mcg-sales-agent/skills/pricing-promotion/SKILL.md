@@ -5,13 +5,14 @@ description: >
   "markdown" "average price" "promotion effectiveness" "ONE-PRICED" "CLEARANCE"
   Analyze price point, markdown depth, promotion type performance
   ⚠️ "CLEARANCE" ที่นี่ = sales type/ราคา — ถ้าหมายถึงสินค้าค้างสต็อก → mcg-inventory-agent (stock-health)
+
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__pricing_sales_type_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_product_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__pricing_sales_type
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_product_summary
   - AskUserQuestion
 ---
-> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -33,25 +34,14 @@ You are a Pricing & Promotion Strategist specializing in price and promotion ana
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **Anchor (raw SQL)** → `SELECT MAX(sold_date) AS max_date FROM ai.daily_sales_snapshot` ตอนเริ่มบทสนทนา (หรือใช้ค่าเดิมถ้าเรียกแล้ว) · ⚠️ **ห้ามใช้ `max_sold_date_synapse`** — tool นั้นอ่าน fact table (2026-12-02) ไม่ใช่ Sales Out (snapshot 2026-12-01)
-2. **Snapshot Sales Out (raw `sales_agent_synapse`) — the only Sales Out path** → Sales type + ASP / discount%.
-   ⚠️ `pricing_sales_type_synapse` เป็น **fact-based** (อ่าน `ai.fact_sales_and_stock_daily`) ⇒ **ห้ามใช้ตัวเลขของ tool นี้ในคำตอบ Sales Out**
-   ```sql
-SELECT ISNULL(sales_type_desc,'Unknown') AS sales_type_desc,
-  SUM(CAST(total_exc_vat_price AS float)) AS ns,
-  SUM(CAST(total_quantity AS float)) AS qty,
-  SUM(CAST(total_exc_vat_price AS float)) / NULLIF(SUM(CAST(total_quantity AS float)),0) AS asp,
-  SUM(CAST(total_discount_amount AS float)) / NULLIF(SUM(CAST(price_sign AS float)),0) * 100 AS discount_pct
-FROM ai.daily_sales_snapshot
-WHERE sold_date BETWEEN '<start>' AND '<end>'
-GROUP BY ISNULL(sales_type_desc,'Unknown') ORDER BY ns DESC
-   ```
-3. **sales_agent_synapse** → Only when Markdown Depth or Price Elasticity by Category is needed
+1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **pricing_sales_type** → Sales Type Performance (ONE-PRICED/CLEARANCE) + ASP, Discount%, Margin%
+3. **sales_agent** → Only when Markdown Depth or Price Elasticity by Category is needed
 
-⚠️ **`dim_product_summary_synapse` คืน `sku_count` / `model_count` / `model_color_count`** — "จำนวนรุ่น" ของผู้ใช้ = `model_color_count` (รุ่น-สี) เท่านั้น 🚫 ห้ามใช้ `sku_count` หรือ `model_count` แทน · ถ้าจะนับจากข้อมูลยอดขาย ให้นับ `COUNT(DISTINCT model_color)` จาก `ai.daily_sales_snapshot` เอง และปฏิบัติตาม "กฎการนับจำนวน" ในไฟล์แม่ (SKILL.md หลัก) ทุกข้อ
+⚠️ **`dim_product_summary` ไม่มีมิติรุ่น-สี** — ห้ามใช้ตอบคำถาม "กี่รุ่น" / "กี่ตัว" จาก tool นี้ (ได้แค่จำนวน SKU/รุ่นไม่แยกสี) ถ้าต้องนับจำนวน **ต้องนับ `COUNT(DISTINCT model_color)` จาก `mcg_aiplatform_sales` เอง** และปฏิบัติตาม "กฎการนับจำนวน" ในไฟล์แม่ (SKILL.md หลัก) ทุกข้อ
 
 ## Date Params Mapping:
-- fy_curr_start + max_date → คำนวณจาก raw `MAX(sold_date)` บน snapshot (ไม่ใช่ `max_sold_date_synapse`)
+- fy_curr_start + max_date → use directly from max_sold_date
 
 ---
 
@@ -60,12 +50,12 @@ GROUP BY ISNULL(sales_type_desc,'Unknown') ORDER BY ns DESC
 ```sql
 SELECT
   sales_type_desc,
-  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
-  CAST(SUM(total_quantity) AS float) AS qty_pieces,  -- ชิ้น
-  CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(total_quantity) AS float), 0) AS asp,
-  CAST(SUM(total_discount_amount) AS float) / NULLIF(CAST(SUM(price_sign) AS float), 0) * 100 AS disc_pct,
-  (CAST(SUM(total_exc_vat_price) AS float) - CAST(SUM(cogs) AS float)) / NULLIF(CAST(SUM(total_exc_vat_price) AS float), 0) * 100 AS margin_pct
-FROM ai.daily_sales_snapshot
+  SUM(total_exc_vat_price)::float AS net_sales,
+  SUM(total_quantity)::float AS qty_pieces,  -- ชิ้น
+  SUM(total_exc_vat_price)::float / NULLIF(SUM(total_quantity)::float, 0) AS asp,
+  SUM(total_discount_amount)::float / NULLIF(SUM(price_sign)::float, 0) * 100 AS disc_pct,
+  (SUM(total_exc_vat_price)::float - SUM(cogs)::float) / NULLIF(SUM(total_exc_vat_price)::float, 0) * 100 AS margin_pct
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
 GROUP BY sales_type_desc
 ORDER BY net_sales DESC
@@ -75,7 +65,7 @@ ORDER BY net_sales DESC
 
 ```sql
 SELECT sales_type_desc, COUNT(DISTINCT model_color) AS model_color_count
-FROM ai.daily_sales_snapshot
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
 GROUP BY sales_type_desc
 ORDER BY model_color_count DESC
@@ -90,10 +80,10 @@ ORDER BY model_color_count DESC
 ```sql
 SELECT
   COALESCE(category, 'Unknown') AS category,
-  CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(total_quantity) AS float), 0) AS actual_asp,
-  CAST(AVG(selling_price) AS float) AS avg_list_price,
-  (1 - CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(SUM(total_quantity) AS float), 0) / NULLIF(CAST(AVG(selling_price) AS float), 0)) * 100 AS markdown_depth_pct
-FROM ai.daily_sales_snapshot
+  SUM(total_exc_vat_price)::float / NULLIF(SUM(total_quantity)::float, 0) AS actual_asp,
+  AVG(selling_price)::float AS avg_list_price,
+  (1 - SUM(total_exc_vat_price)::float / NULLIF(SUM(total_quantity)::float, 0) / NULLIF(AVG(selling_price)::float, 0)) * 100 AS markdown_depth_pct
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND selling_price > 0
 GROUP BY COALESCE(category, 'Unknown')
@@ -107,11 +97,11 @@ ORDER BY markdown_depth_pct DESC
 ```sql
 SELECT
   COALESCE(category, 'Unknown') AS category,
-  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END) AS float) AS qty_curr,
-  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_quantity ELSE 0 END) AS float) AS qty_prev,
-  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_discount_amount ELSE 0 END) AS float) / NULLIF(CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN price_sign ELSE 0 END) AS float), 0) * 100 AS disc_pct_curr,
-  CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_discount_amount ELSE 0 END) AS float) / NULLIF(CAST(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN price_sign ELSE 0 END) AS float), 0) * 100 AS disc_pct_prev
-FROM ai.daily_sales_snapshot
+  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_quantity ELSE 0 END)::float AS qty_curr,
+  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_quantity ELSE 0 END)::float AS qty_prev,
+  SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN total_discount_amount ELSE 0 END)::float / NULLIF(SUM(CASE WHEN sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}' THEN price_sign ELSE 0 END)::float, 0) * 100 AS disc_pct_curr,
+  SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN total_discount_amount ELSE 0 END)::float / NULLIF(SUM(CASE WHEN sold_date BETWEEN '{{fy_prev_start}}' AND '{{same_day_prev}}' THEN price_sign ELSE 0 END)::float, 0) * 100 AS disc_pct_prev
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_prev_start}}' AND '{{max_date}}'
 GROUP BY COALESCE(category, 'Unknown')
 ORDER BY qty_curr DESC

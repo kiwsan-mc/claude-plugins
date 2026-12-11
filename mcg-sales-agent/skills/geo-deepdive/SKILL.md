@@ -5,13 +5,13 @@ description: >
   "postal code" "GPS" "catchment" "map" "district-level detail"
   Analyze geography at district/sub-district level
 tools:
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__geo_district_top_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__sales_agent_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_list_synapse
-  - mcp__plugin_mcg-sales-agent_mcg-sales-out-agent__dim_branch_summary_synapse
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__max_sold_date
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__geo_district_top
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__sales_agent
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_branch_list
+  - mcp__plugin_mcg-sales-agent_mcg-toolbox-pg__dim_branch_summary
   - AskUserQuestion
 ---
-> **SOURCE (2026-12-03): Sales Out = `ai.daily_sales_snapshot`** — อ่านด้วย raw `sales_agent_synapse` เท่านั้น · `ai.fact_sales_and_stock_daily` เป็นคนละ population และเป็นแหล่งที่ **fixed tool ทุกตัวอ่าน** ⇒ ห้ามใช้ตัวเลข fixed tool เป็นยอด Sales Out · `cogs`/`standard_cost_adj` เป็น NULL ตั้งแต่ 2026-11-01 ⇒ margin ของ พ.ย. 2026 เป็น `[MISSING: cogs not populated 2026-11-01+]` · snapshot ไม่ unique ที่ (`sold_date`,`item_code`,`branch_code`) ⇒ ห้าม dedupe/ห้าม join 1:1
 > 🚫 **ห้ามเดาข้อมูลมาตอบ — ทุก runtime รวม Claude Desktop / Cowork (CRITICAL)**
 > - ข้อมูลทุกตัวต้องมาจากผลการเรียก tool ในบทสนทนานี้ · 🚫 ห้ามเดา/ประมาณ/แต่งตัวเลข/ตอบจากความจำ · เรียกแล้วไม่พบ → ตอบ "ไม่พบข้อมูล" (แยกจาก 0)
 > - 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ในทุกส่วนที่ผู้ใช้เห็น (รวม Insight + Data Footer) — เกณฑ์จับคำ: คำที่ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ชื่อฟังก์ชัน SQL · snake_case · **ชื่อระบบ/แพลตฟอร์ม (เช่น Postgres, Synapse)** ⇒ ใช้คำธุรกิจแทน · footer = `📊 ข้อมูล: <แหล่งกว้าง> | ณ <as-of>`
@@ -33,40 +33,32 @@ You are a Location Intelligence Analyst specializing in geographic analysis.
 # Tool Strategy (HYBRID — Fixed First, Flexible Fallback)
 
 ## Priority Order:
-1. **Anchor (raw SQL)** → `SELECT MAX(sold_date) AS max_date FROM ai.daily_sales_snapshot` ตอนเริ่มบทสนทนา (หรือใช้ค่าเดิมถ้าเรียกแล้ว) · ⚠️ **ห้ามใช้ `max_sold_date_synapse`** — tool นั้นอ่าน fact table (2026-12-02) ไม่ใช่ Sales Out (snapshot 2026-12-01)
-2. **Snapshot Sales Out (raw `sales_agent_synapse`) — the only Sales Out path** → Top 15 อำเภอ + ยอดขาย + จำนวนสาขา.
-   ⚠️ `geo_district_top_synapse` เป็น **fact-based** (อ่าน `ai.fact_sales_and_stock_daily`) ⇒ **ห้ามใช้ตัวเลขของ tool นี้ในคำตอบ Sales Out**
-   ```sql
-SELECT TOP (15) changwat_t AS province, amphoe_t AS district,
-  SUM(CAST(total_exc_vat_price AS float)) AS ns,
-  COUNT(DISTINCT branch_code) AS branches
-FROM ai.daily_sales_snapshot
-WHERE sold_date BETWEEN '<start>' AND '<end>' AND main_channel = 'OFFLINE'
-GROUP BY changwat_t, amphoe_t ORDER BY ns DESC
-   ```
-3. **sales_agent_synapse** → Only when Ticket count, Province density, expansion analysis, or sub-district level is needed
+1. **max_sold_date** → Call at least once at the start of the conversation (limit_rows=1). If already called earlier in the same chat, reuse cached values.
+2. **geo_district_top** → Top 15 districts + Net Sales + จำนวนใบเสร็จ (ใบ) + จำนวนสาขาที่มียอดขาย (แห่ง — ไม่ใช่จำนวนสาขาทั้งหมด) (OFFLINE)
+3. **sales_agent** → Only when Province density, expansion analysis, or sub-district level is needed
 
 ## Date Params Mapping:
-- fy_curr_start + max_date → คำนวณจาก raw `MAX(sold_date)` บน snapshot (ไม่ใช่ `max_sold_date_synapse`)
+- fy_curr_start + max_date → use directly from max_sold_date
 
 ---
 
 ## Step 2 — District/Amphoe Level
 
 ```sql
-SELECT TOP (15)
+SELECT
   changwat_t AS province,
   amphoe_t AS district,
-  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
+  SUM(total_exc_vat_price)::float AS net_sales,
   SUM(ticket_count) AS tickets,  -- จำนวนใบเสร็จ (ใบ) ไม่ใช่จำนวนชิ้น
   COUNT(DISTINCT branch_code) AS branches_with_sales  -- จำนวนสาขาที่มียอดขาย (แห่ง) ไม่ใช่จำนวนสาขาทั้งหมด
-FROM ai.daily_sales_snapshot
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND main_channel = 'OFFLINE'
   AND changwat_t IS NOT NULL
   AND amphoe_t IS NOT NULL
 GROUP BY changwat_t, amphoe_t
 ORDER BY net_sales DESC
+LIMIT 15
 ```
 
 ---
@@ -74,17 +66,18 @@ ORDER BY net_sales DESC
 ## Step 3 — Province with branch density
 
 ```sql
-SELECT TOP (10)
+SELECT
   changwat_t AS province,
   COUNT(DISTINCT branch_code) AS branches_with_sales,  -- จำนวนสาขาที่มียอดขาย (แห่ง) ไม่ใช่จำนวนสาขาทั้งหมด
-  CAST(SUM(total_exc_vat_price) AS float) AS net_sales,
-  CAST(SUM(total_exc_vat_price) AS float) / NULLIF(CAST(COUNT(DISTINCT branch_code) AS float), 0) AS sales_per_branch  -- บาท/สาขา
-FROM ai.daily_sales_snapshot
+  SUM(total_exc_vat_price)::float AS net_sales,
+  SUM(total_exc_vat_price)::float / NULLIF(COUNT(DISTINCT branch_code)::float, 0) AS sales_per_branch  -- บาท/สาขา
+FROM mcg_aiplatform_sales
 WHERE sold_date BETWEEN '{{fy_curr_start}}' AND '{{max_date}}'
   AND main_channel = 'OFFLINE'
   AND changwat_t IS NOT NULL
 GROUP BY changwat_t
 ORDER BY sales_per_branch DESC
+LIMIT 10
 ```
 
 ---
@@ -94,8 +87,7 @@ ORDER BY sales_per_branch DESC
 **Headline** — Top district + branch density insight
 
 **Table 1: Top 15 Districts**
-| Province | District | Net Sales | จำนวนสาขาที่มียอดขาย (แห่ง) |
-> ⚠️ ถ้าต้องการจำนวนใบเสร็จ ให้ยิง ad-hoc ผ่าน `sales_agent_synapse` (`SUM(ticket_count)`) และกำกับว่าเป็นค่าจากตาราง Sales Out
+| Province | District | Net Sales | จำนวนใบเสร็จ (ใบ) | จำนวนสาขาที่มียอดขาย (แห่ง) |
 
 **Table 2: Province - Sales per Branch**
 | Province | จำนวนสาขาที่มียอดขาย (แห่ง) | Net Sales | Sales/สาขา (บาท) |
