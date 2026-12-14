@@ -61,7 +61,7 @@ skills/
 | `max_member_date_synapse` | Anchor: max Sold_Date + FY ranges (เรียกก่อนเสมอ) |
 | `member_crm_schema_cheatsheet_synapse` | Schema ของ fact + dims (ก่อน raw query) |
 | `member_kpi_overview_synapse` | KPI ภาพรวม: net sales, qty, tickets, members, ATV, CRM discount |
-| `member_by_channel_synapse` | Member sales แยก channel / channel_text / branch |
+| `member_by_channel_synapse` | Member sales แยก channel / channel_text / branch / customer_group_s2_text — กลุ่มรูปแบบร้าน/กลุ่มลูกค้า (own shop, concession, ecommerce, credit, consignment) ไม่ใช่ข้อมูลประชากรของสมาชิก |
 | `member_by_product_synapse` | Member sales แยก category / brand / gender / aging / sales_type |
 | `member_frequency_synapse` | Purchase-frequency segments (1 / 2-3 / 4-10 / 11+) |
 | `member_top_members_synapse` | Top members (RFM) จัดอันดับตาม net sales |
