@@ -247,7 +247,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 3. **ไม่มี COGS** → คำนวณ margin% แบบ COGS ไม่ได้ · `Margin` มีบน fact row แต่ต้องตรวจนิยามก่อนใช้
 4. **ครอบคลุม 596 สาขา / 76 จังหวัด** (เกือบทั้งประเทศ) — แต่ยังเป็นคนละ population กับ Sales Out · ต้องระบุแหล่ง/ขอบเขตทุกคำตอบ (อ่านจำนวนจริงจาก tool)
 5. **Province / regional ใช้ได้** · `Head_Count_Ticket` เป็น **net ticket flag**: `+1` หนึ่งแถวต่อใบขาย, `-1` หนึ่งแถวต่อใบคืน, `0` ที่เหลือ → `SUM` = **net tickets** (ใบขาย − ใบคืน) · 🚫 ไม่ใช่ `COUNT(DISTINCT Code)` (gross invoices) และไม่ใช่จำนวนชิ้นต่อ line · ⚠️ **ห้ามใส่ filter ระดับ line** (category / `Article_Text` / gender / brand) เพราะ flag อยู่บน line เดียวต่อใบโดยไม่เจาะจงสินค้า — filter จะตัดแถวที่ถือ flag ทิ้งและยอดจะขาด; filter ระดับใบ (branch / channel / region / date / member) ปลอดภัย · `Count_Sku_Ticket` / `Count_Promotion_Ticket` / `Group_Bill_CRM` ยังเป็น **0/1 flag** ไม่ใช่จำนวน · `Province_Analysis` / `Reference_Code` ไม่มีบนตารางจริง
-6. **Demographic** — `crm_gender` / `Generartion` อยู่บน fact row แล้ว (coverage ไม่ครบ 100%); `Member_Tier` มีแค่ `Standard`; ถ้าต้องการ tier จริงใช้ `member_by_demographic_synapse` (silver) และอ่าน coverage จาก tool
+6. **Demographic** — `crm_gender` / `Generartion` อยู่บน fact row แล้ว (coverage ไม่ครบ 100%); **label ที่รายงาน:** gender = `Female / Male / Not specified` · generation = `Gen Y / Gen X / Gen Z / Baby Boomer / Silent / Gen Alpha / Not specified` — ค่าต้นทางที่ไม่ได้มาตรฐานหรือหายไปให้ป้าย **`Not specified`** เสมอ 🚫 ห้ามใช้ `Unknown`; `Member_Tier` มีแค่ `Standard`; ถ้าต้องการ tier จริงใช้ `member_by_demographic_synapse` (silver) และอ่าน coverage จาก tool
 
 ---
 
