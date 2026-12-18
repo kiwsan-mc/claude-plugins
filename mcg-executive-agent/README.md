@@ -10,6 +10,9 @@ MC Group Executive Overview Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v3.0.22** — เปลี่ยนชื่อตาราง CRM fact เป็น `ai.fact_sales_with_crm`
+- **v3.0.22**: `business-overview` อ้างตาราง `fact_sales_with_crm`
+
 **v3.0.21** — แก้ scope member/CRM เป็น 596 สาขา / 76 จังหวัด และใช้ `Date_Key`
 - **v3.0.21**: `business-overview` เลิกเรียก member/CRM ว่า subset กทม.+ออนไลน์ — ใช้ "คนละ population กับ Sales Out (596 สาขา / 76 จังหวัด)"; เปลี่ยน `Tax_Invoice_Date` → `Date_Key`
 

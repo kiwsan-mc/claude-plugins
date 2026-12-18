@@ -102,7 +102,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 | **ยอดขาย invoice (Company/Account)** | `fact_daily_sales_account` | `ai` (invoice) | ใบกำกับ · population **แคบกว่า** | 🚫 เทียบกับ POS ไม่ได้ |
 | เป้าขาย | `dim_target_main_lines` | `ai` | สาขา × วัน · **ไม่มี category** | ใช้กับ POS |
 | สต็อก | `fact_MB52` | `ai` | **snapshot วันเดียว** | ใช้กับยอดขายไม่ได้ (คนละช่วง) |
-| Member / CRM | `poc_fact_sales_with_crm` | `ai` | **596 สาขา / 76 จังหวัด** (เกือบทั้งประเทศ) | 🚫 คนละ population กับ Sales Out |
+| Member / CRM | `fact_sales_with_crm` | `ai` | **596 สาขา / 76 จังหวัด** (เกือบทั้งประเทศ) | 🚫 คนละ population กับ Sales Out |
 
 > 📌 ยอดเป้าและยอด POS ที่ใช้คิด achievement **ต้องเป็นช่วงวันที่เดียวกัน** เสมอ — ดูรายละเอียดกลไกที่ `mcg-target-agent` (target-achievement Step 2): เป้าเต็มเดือน ÷ ยอดจริงบางส่วน ให้ achievement ต่ำเกินจริง (วัดจริง 2026-09-24: 64.35% vs 85.61%)
 

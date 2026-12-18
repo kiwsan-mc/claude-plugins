@@ -60,6 +60,16 @@ class TestStopHandler(unittest.TestCase):
         self.assertIn("net_sales", result["reason"])
         self.assertIn("Do not remove or alter any figure", result["reason"])
 
+    def test_leaking_renamed_table_blocks(self):
+        result = decide(
+            payload_for("📊 Data: ai.fact_sales_with_crm | Member net_sales: 184,569,715.69")
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["decision"], "block")
+        self.assertIn("ai.fact_sales_with_crm", result["reason"])
+        self.assertIn("net_sales", result["reason"])
+        self.assertIn("Do not remove or alter any figure", result["reason"])
+
     def test_clean_message_passes(self):
         self.assertIsNone(
             decide(

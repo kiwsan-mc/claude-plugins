@@ -34,6 +34,11 @@ LEAK_FOOTER = (
     "| Period: 2026-07-01 ถึง 2026-10-04 | Last data: 2026-10-04"
 )
 
+LEAK_FOOTER_RENAMED = (
+    "📊 Data: ai.fact_sales_with_crm + ai.dim_branch "
+    "| Period: 2026-07-01 ถึง 2026-10-04 | Last data: 2026-10-04"
+)
+
 LEAK_MEMBER_BODY = """ใช้ member_vs_nonmember tool ซึ่งใช้ member_type (Member/Non-Member) และไม่ได้ filter แบบ exclude branch ได้โดยตรง
 Member net_sales: 184,569,715.69 → 184,476,856.16 (ต่าง ~93K = ยอด MC Design Village)
 ต้องใช้ raw query เพื่อ filter B013 ออก"""
@@ -72,6 +77,12 @@ class TestCatchesRealLeaks(unittest.TestCase):
         caught = tokens(LEAK_FOOTER)
         self.assertIn("ai.poc_fact_sales_with_crm", caught)
         self.assertIn("ai.dim_branch", caught)
+
+    def test_footer_renamed_table_names(self):
+        caught = tokens(LEAK_FOOTER_RENAMED)
+        self.assertIn("ai.fact_sales_with_crm", caught)
+        self.assertIn("ai.dim_branch", caught)
+        self.assertIn("fact_sales_with_crm", tokens("join fact_sales_with_crm"))
 
     def test_member_body(self):
         caught = tokens(LEAK_MEMBER_BODY)
