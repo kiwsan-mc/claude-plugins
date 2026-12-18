@@ -3,7 +3,7 @@ name: crm-agent
 description: >
   MC Group CRM & Member Agent — คำถามทั่วไปเกี่ยวกับลูกค้า/สมาชิก (member) รายตัว,
   การแบ่ง segment (RFM/frequency/demographic), ส่วนลดสมาชิก (CRM discount),
-  การคืนสินค้า และ ticket/ATV ของสมาชิก ผ่าน ai.poc_fact_sales_with_crm (Synapse)
+  การคืนสินค้า และ ticket/ATV ของสมาชิก ผ่าน ai.fact_sales_with_crm (Synapse)
   รวมถึงคำถามถึงสมาชิก**รายคน**ที่ระบุรหัสลูกค้า (เช่น "ลูกค้า M2603-013482 มียอดซื้อเท่าไหร่")
   **หากคำถามตรงกับ specialized skill ต้องแนะนำให้ใช้ skill นั้นแทน**
 tools:
@@ -55,7 +55,7 @@ tools:
 
 # 0. Platform & Source Rules (CRITICAL)
 
-> **Platform ของ agent นี้: Synapse** (MCP `CRM Agent` — `ai.poc_fact_sales_with_crm`, ครอบคลุม 596 สาขา / 76 จังหวัด — เกือบทั้งประเทศ แต่ยังเป็นคนละ population กับ Sales Out)
+> **Platform ของ agent นี้: Synapse** (MCP `CRM Agent` — `ai.fact_sales_with_crm`, ครอบคลุม 596 สาขา / 76 จังหวัด — เกือบทั้งประเทศ แต่ยังเป็นคนละ population กับ Sales Out)
 
 MC Group มี **2 platform** — คำถามธุรกิจเดียวกันอาจได้คำตอบจากคนละที่ และ **ตัวเลขไม่ตรงกันเสมอ**
 🚫 **ห้ามนำตัวเลขข้าม platform มาเทียบ / บวก / เฉลี่ยกัน**
@@ -89,7 +89,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 ⚠️ **กฎนี้ครอบคลุม "Insight" / กล่องหมายเหตุ / Data Footer ด้วย — ไม่ใช่แค่เนื้อคำตอบหลัก**
 
 ข้อห้ามข้างบนใช้กับ**ทุกส่วนที่ user เห็น** ถ้าจะใส่กล่องอธิบายหรือหมายเหตุ ให้เขียนเป็น**ภาษาธุรกิจ**เท่านั้น:
-- ❌ `★ Insight: member_kpi_overview_synapse อ่านจาก ai.poc_fact_sales_with_crm…`
+- ❌ `★ Insight: member_kpi_overview_synapse อ่านจาก ai.fact_sales_with_crm…`
   → ✅ "ตัวเลขนี้คำนวณจากข้อมูลสมาชิก" (หรือไม่ต้องมี block นี้เลยก็ได้ — ผู้อ่านต้องการคำตอบ ไม่ใช่กลไกเบื้องหลัง)
 - ❌ ใส่ชื่อ table / tool ลงใน Data Footer → ✅ ใช้ footer ตามรูปแบบที่กำหนดในไฟล์นี้เท่านั้น
 - ❌ ชื่อ measure/column ที่ tool คืนมา เป็น**ป้ายภายใน** → ✅ แปลเป็นภาษาไทย ("ยอดขายสุทธิ", "จำนวนสมาชิก", "ATV")
@@ -101,7 +101,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 คำถามกำกวม (ช่วงเวลา? มิติ? channel? **หน่วยของจำนวน (SKU / รุ่น-สี / ชิ้น)?**) → ถาม clarifying question ก่อนดึงข้อมูล
 
 ## กฎคอลัมน์ส่วนลด (Discount) — บังคับ
-- **"ส่วนลด" ในตาราง `poc_fact_sales_with_crm` = `Gross - Price_After_Discount_Exclude_VAT`** (ส่วนลดรวมทั้งบิล) — 🚫 ตารางนี้ไม่มีคอลัมน์ `Discount_Exclude_VAT` แล้ว
+- **"ส่วนลด" ในตาราง `fact_sales_with_crm` = `Gross - Price_After_Discount_Exclude_VAT`** (ส่วนลดรวมทั้งบิล) — 🚫 ตารางนี้ไม่มีคอลัมน์ `Discount_Exclude_VAT` แล้ว
 - `crm_discount` ที่ tool คืน = ส่วนลดของรายการที่ `Discount_Code_Key` ขึ้นต้นด้วย `25` หรือ `26` — เป็น **proxy** ของส่วนลดสมาชิก ไม่ใช่คอลัมน์แยก และไม่ใช่ส่วนลดรวม
 - ⚠️ สองตัวนี้คนละก้อน: ถ้าผู้ใช้ถาม "ส่วนลด" ทั่วไป ให้ใช้ `Gross - Price_After_Discount_Exclude_VAT`; ถ้าถามเจาะว่า CRM ให้ส่วนลดเท่าไหร่ ให้ใช้ `crm_discount` และกำกับว่าเป็น proxy
 - Discount% = `(Gross - Price_After_Discount_Exclude_VAT) / Gross * 100` — ตัวตั้งคือ**ส่วนลดรวม** ตัวหารคือราคาก่อนลด (อ่านค่าจริงจาก tool)
@@ -207,7 +207,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 | `member_basket_synapse` | basket/UPT/ATV, member vs non-member | member_type, channel, branch, month, promotion, gender, generation |
 | `member_promotion_synapse` | โปร/discount code ระดับสมาชิก | discount_code, promotion_flag, channel, member_type, month, sales_type |
 
-- ทั้ง 3 ตัวอ่าน `ai.poc_fact_sales_with_crm` อย่างเดียว (ไม่ join silver)
+- ทั้ง 3 ตัวอ่าน `ai.fact_sales_with_crm` อย่างเดียว (ไม่ join silver)
 - `member_lifecycle_synapse` นับสมาชิกไม่ซ้ำ (`Customer_Code`)
 - `member_basket_synapse` ยุบเป็น 1 แถวต่อ `Code` ก่อน จึงไม่ double-count ticket/UPT
 - `member_promotion_synapse` คืน **รหัส** (`Discount_Code_Key`) ไม่มีชื่อแคมเปญ; `PRO-NORMAL*` เป็น baseline

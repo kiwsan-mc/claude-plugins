@@ -2,11 +2,12 @@
 
 MC Group CRM & Member Analyst Agent plugin for Claude Code / Cowork.
 
-วิเคราะห์ลูกค้า/สมาชิก (member) รายตัว, การแบ่ง segment, ส่วนลดสมาชิก, การคืนสินค้า และ ticket/ATV ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน Synapse MCP tools บนตาราง `ai.poc_fact_sales_with_crm`
+วิเคราะห์ลูกค้า/สมาชิก (member) รายตัว, การแบ่ง segment, ส่วนลดสมาชิก, การคืนสินค้า และ ticket/ATV ด้วยภาษาธรรมชาติ (Thai/English) ผ่าน Synapse MCP tools บนตาราง `ai.fact_sales_with_crm`
 
 ## Version
 
-- **v1.2.0**: อัปเดตตาม schema จริงของ `ai.poc_fact_sales_with_crm` — `Customer_Code`, `Code`, `Price_After_Discount_Exclude_VAT`; เพิ่ม 3 tools `[ai]`-only (`member_lifecycle_synapse`, `member_basket_synapse`, `member_promotion_synapse`); แก้ scope เป็น 596 สาขา / 76 จังหวัด; ลบ pinned values ที่ล้าสมัย (2025-07-01, 86.7%, 3.5M)
+- **v1.2.1**: เปลี่ยนชื่อตาราง CRM fact เป็น `ai.fact_sales_with_crm`
+- **v1.2.0**: อัปเดตตาม schema จริงของ `ai.fact_sales_with_crm` — `Customer_Code`, `Code`, `Price_After_Discount_Exclude_VAT`; เพิ่ม 3 tools `[ai]`-only (`member_lifecycle_synapse`, `member_basket_synapse`, `member_promotion_synapse`); แก้ scope เป็น 596 สาขา / 76 จังหวัด; ลบ pinned values ที่ล้าสมัย (2025-07-01, 86.7%, 3.5M)
 - **v1.1.19**: เก็บตกค่าที่ปักไว้ที่ lint ยังจับได้หลัง sweep แรก — `39.59%` (Discount% ตัวอย่างในช่วงเดียวกัน) · `~36%` (coverage ของ gender จาก bigdata ทั้งใน §5 และ `member-segmentation`) · `null 90%` (Province_Analysis/Head_Count_Ticket/Reference_Code) · `~1.5%` (สัดส่วนรายการที่มีส่วนลดสมาชิก) ⇒ เปลี่ยนเป็นข้อความที่ไม่ผูกตัวเลข + "อ่านค่าจริงจาก tool แล้วระบุทุกครั้ง"
 
 **v1.1.19** — บอกขอบเขตสาขาในบรรทัดแรก ไม่ใช่ซ่อนที่ footer
@@ -22,7 +23,7 @@ MC Group CRM & Member Analyst Agent plugin for Claude Code / Cowork.
 - **v1.1.16**: ใช้ข้อเสนอ P6: เพิ่ม **trigger eval ให้ครบ 38/38 สกิล** (เดิมมีแค่ 5 ของ inventory) — รวม **655 เคส** (positive 427 · negative 228) · ตรวจแล้ว: JSON ถูกต้องทุกไฟล์ · ไม่มีคำถามซ้ำในไฟล์ · **ไม่มีวลีใดเป็น positive ของมากกว่า 1 สกิล** (ข้อกำหนดสำคัญของการทดสอบ routing) · วลี negatives อ้างสกิลพี่น้อง/ข้ามโดเมนตามจริง · ไม่มีชื่อคอลัมน์/ตาราง/SQL/ตัวเลขสมมติในคำถาม
 - **v1.1.15**: ใช้ข้อเสนอ P1: ย่อบล็อกกฎใน **27 สกิลลูก** จาก ~21 บรรทัด (8 KB) → 5 บรรทัด (~1.4 KB) โดย **คงกฎที่ใช้งานจริงครบทุกข้อ** (ห้ามเดา · ห้ามเปิดไส้ใน + เกณฑ์จับคำ + footer · หน่วย/ถามกลับ/ค่าจริง · กระทบยอด + ตัวอย่างห้ามใช้ตอบ) แล้วชี้ไปที่ "§1 ของ skill แม่" ซึ่ง include อยู่แล้ว ⇒ ไฟล์แม่ 6 ไฟล์และไฟล์ที่ไม่มี include (5 ไฟล์ office/software) ยังพกฉบับเต็มไว้
 - **v1.1.14**: แก้ตามผลรีวิวความซ้ำ: (1) **ฐานสต็อก** — `business-overview` สอนให้ใช้ Stock_Total_* และห้าม Stock_Quantity ซึ่ง **ตรงข้ามกับกฎธุรกิจ** (คงเหลือ = Stock_Quantity) ⇒ แก้ให้ตรง inventory-agent (2) **footer 3 จุดยังพิมพ์ชื่อตาราง** `mcg_aiplatform_sales` (ขัดกฎห้ามเปิดไส้ใน) ⇒ เปลี่ยนเป็น "Sales Out (Postgres)" (3) **schema ปลดระวาง** `gold`/`silver` ในตารางแหล่งข้อมูล ⇒ `ai` (4) บล็อกกฎของ `sales-agent` ถูกตัดขาดกลาง (มีบรรทัดลอยแทรก) ⇒ ต่อกลับเป็นบล็อกเดียว (5) `generate-srs` เพิ่ม `AskUserQuestion` ใน allowed-tools (เดิมกฎสั่งให้เรียกแต่ tool ไม่อยู่ใน allowlist) (6) ตัวอย่าง "หน่วยผิด" ในบล็อกทุกไฟล์ใช้เลขจริง 126,395/31,418 ⇒ เปลี่ยนเป็นเลขสมมติ (7) เติมสถานะล่าสุดของตารางรายวันใน business-overview
-- **v1.1.13**: กำหนดคอลัมน์ส่วนลดในตาราง `poc_fact_sales_with_crm` — **"ส่วนลด" (ยอดรวม) = `Discount_Exclude_VAT`** และ `Discount_CRM_Exclude_VAT` = ส่วนลดเฉพาะสมาชิก (CRM) เท่านั้น · ขนาดต่างกัน ~513 เท่า (30 วัน: รวม ฿72,782,318.86 · CRM ฿141,838.72) · tool ฝั่ง CRM 5 ตัวคืนทั้ง `discount` และ `crm_discount` แล้ว
+- **v1.1.13**: กำหนดคอลัมน์ส่วนลดในตาราง `fact_sales_with_crm` — **"ส่วนลด" (ยอดรวม) = `Discount_Exclude_VAT`** และ `Discount_CRM_Exclude_VAT` = ส่วนลดเฉพาะสมาชิก (CRM) เท่านั้น · ขนาดต่างกัน ~513 เท่า (30 วัน: รวม ฿72,782,318.86 · CRM ฿141,838.72) · tool ฝั่ง CRM 5 ตัวคืนทั้ง `discount` และ `crm_discount` แล้ว
 - **v1.1.12**: เพิ่ม 2 กฎจากเคสจริงรอบล่าสุด: (1) 🚫 **ห้ามวงเล็บชื่อทางเทคนิคต่อท้ายคำธุรกิจ** — รูปแบบที่หลุดซ้ำ ๆ คือ "รุ่น-สี (ชื่อคอลัมน์)" / "Product Master (ชื่อตาราง)" ⇒ ห้ามวงเล็บคำที่ขึ้นต้น `ai.` หรือ snake_case ต่อท้ายคำธุรกิจ (2) 🧮 **กระทบยอดก่อนส่ง** — ผลรวมของแถวในตารางต้องเท่ากับยอดรวมที่เขียน ถ้าไม่ตรงให้หาสาเหตุ/ระบุขอบเขต/แก้ตัวเลข และห้ามสร้างกลุ่ม "อื่น ๆ" ที่ยอดเกินส่วนที่เหลือ (เคสจริง: ตารางรายแบรนด์บวกได้ 27,141 แต่ยอดที่เขียน 26,541)
 - **v1.1.11**: ตัดชื่อคอลัมน์ออกจาก **ประโยคกฎ** 29 บรรทัดใน 14 ไฟล์ (เหลือไว้เฉพาะใน SQL/mapping ที่ต้องใช้เขียน query) เพราะโมเดลลอกคำจากประโยคกฎไปพิมพ์ในคำตอบ · และ `product-agent` สั่งห้ามถามกลับสำหรับ "มีกี่รุ่น"/"จำนวนรุ่น"/"กี่รุ่น" โดยตรง — ให้ตอบจำนวนรุ่น-สีทันที ถ้าจะถามให้ถามเรื่องขอบเขต (ทั้งระบบ vs กรองแบรนด์/หมวด) แทน
 - **v1.1.10**: แก้ root cause ของการเปิดไส้ใน: **template footer ในไฟล์เองมีคำต้องห้าม** — ลบ "(Synapse)" ออกจาก footer ทุกจุด (12 จุดใน 5 ปลั๊กอิน) เพราะโมเดลลอกตาม template ของไฟล์ · และย้ายกฎ 🙈 ห้ามพิมพ์ชื่อตาราง/คอลัมน์/tool/SQL ขึ้นเป็น **ข้อแรกสุดของบล็อกกฎ** ในทุก skill (จากเดิมอยู่ข้อ 6) ให้ความสำคัญสูงสุด
@@ -76,7 +77,7 @@ skills/
 
 ## Data Source
 
-- `ai.poc_fact_sales_with_crm` — 1 แถวต่อ invoice line item; มี `Customer_Code` (member identity) + `Code` (invoice key) + `Sequence` (line); ครอบคลุม 2026-09-19 ถึงปัจจุบัน (~1.48M rows, 69 วัน)
+- `ai.fact_sales_with_crm` — 1 แถวต่อ invoice line item; มี `Customer_Code` (member identity) + `Code` (invoice key) + `Sequence` (line); ครอบคลุม 2026-09-19 ถึงปัจจุบัน (~1.48M rows, 69 วัน)
 - joins: `ai.dim_article` (Article_Key), `ai.dim_branch` (Branch_Code_Key), `silver.crm_member_profile` / `silver.crm_bigdata_member` (tier — demographic)
 
 ## ข้อควรระวัง (ข้อมูล)

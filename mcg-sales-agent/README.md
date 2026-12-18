@@ -8,6 +8,9 @@ MC Group Data Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v5.24.2** — เปลี่ยนชื่อตาราง CRM fact เป็น `ai.fact_sales_with_crm`
+- **v5.24.2**: อัปเดตชื่อตาราง CRM fact เป็น `ai.fact_sales_with_crm` ในเอกสาร และเพิ่มเคสทดสอบ answer-guard ให้จับชื่อตารางใหม่ด้วย
+
 **v5.24.1** — answer-guard รู้จัก tool CRM ใหม่
 - **v5.24.1**: เพิ่ม `member_lifecycle_synapse` / `member_basket_synapse` / `member_promotion_synapse` ในรายการ tool ที่ห้ามหลุดในคำตอบ (ถึงแม้กฎ suffix `_synapse` จะจับอยู่แล้ว)
 
@@ -50,7 +53,7 @@ MC Group Data Analyst Agent plugin for Claude Code / Cowork.
 - **v5.22.0**: เทสต์ 18 เคส — เพิ่มเคส `stop_hook_active` ปล่อยผ่านแม้ข้อความสกปรก, transcript ไม่มี path, และยิง launcher จริง 3 ทาง (สกปรก → block · สะอาด → เงียบ · ไม่มี interpreter → exit 0)
 
 **v5.21.0** — Answer Term Guard: ตรวจคำต้องห้ามด้วยเครื่อง ไม่ใช่ให้โมเดลตรวจตัวเอง
-- **v5.21.0**: รอบที่ 2 ของเคสเดิม (2026-10-05) คำตอบยังหลุด — รอบนี้หลุด**หนักกว่าเดิม** โดยพิมพ์ `Branch_Code` · `dim_branch` · `Branch_Code_Key` · `Branch_Code_And_Text` · `Store_Name` · `Branch_Text` ใน**กล่อง Insight** และพิมพ์ `ai.poc_fact_sales_with_crm + ai.dim_branch` ใน **footer** ⇒ สรุปว่าการเพิ่มข้อความห้ามอย่างเดียวถึงเพดานแล้ว (สองรอบ สองครั้งที่หลุด) จึงเพิ่ม **ตัวตรวจที่รันได้จริง** แทนการพึ่ง self-check: `answer-guard/check_answer_terms.py` ใช้เกณฑ์จับคำ 6 ข้อเดียวกับ §1 (ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ฟังก์ชัน SQL · snake_case/Pascal_Snake · ชื่อ tool/MCP · ชื่อระบบ) · ยกเว้นบรรทัด 🔒 (ตารางสูตร) · CLI ใช้ได้ทั้งไฟล์และ stdin และคืน exit 1 เมื่อพบ
+- **v5.21.0**: รอบที่ 2 ของเคสเดิม (2026-10-05) คำตอบยังหลุด — รอบนี้หลุด**หนักกว่าเดิม** โดยพิมพ์ `Branch_Code` · `dim_branch` · `Branch_Code_Key` · `Branch_Code_And_Text` · `Store_Name` · `Branch_Text` ใน**กล่อง Insight** และพิมพ์ `ai.fact_sales_with_crm + ai.dim_branch` ใน **footer** ⇒ สรุปว่าการเพิ่มข้อความห้ามอย่างเดียวถึงเพดานแล้ว (สองรอบ สองครั้งที่หลุด) จึงเพิ่ม **ตัวตรวจที่รันได้จริง** แทนการพึ่ง self-check: `answer-guard/check_answer_terms.py` ใช้เกณฑ์จับคำ 6 ข้อเดียวกับ §1 (ขึ้นต้น `ai.` · ลงท้าย `_synapse`/`_count`/`_key`/`_model`/`_color`/`_quantity` · ฟังก์ชัน SQL · snake_case/Pascal_Snake · ชื่อ tool/MCP · ชื่อระบบ) · ยกเว้นบรรทัด 🔒 (ตารางสูตร) · CLI ใช้ได้ทั้งไฟล์และ stdin และคืน exit 1 เมื่อพบ
 - **v5.21.0**: เทสต์ 16 เคส (`answer-guard/tests/`) — ฝั่ง fail ใช้**ข้อความจริงที่หลุดถึงผู้ใช้ทั้งสองรอบ** (ไม่ใช่ตัวอย่างสมมติ) ยืนยันจับได้ครบ 11 token · ฝั่ง pass ใช้ข้อความธุรกิจที่มีตัวเลข/หน่วย/฿/ไทย เหมือนคำตอบจริง เพื่อกัน false positive · ครอบคลุม edge case: token ซ้ำนับครั้งเดียว · 🔒 ยกเว้น · transcript อ่านไม่ได้ = **fail open** · ตัดสินเฉพาะ assistant turn สุดท้าย (turn เก่าที่หลุดแล้วไม่ทำให้บล็อกซ้ำ และ turn เก่าที่สะอาดไม่กลบ turn สุดท้ายที่หลุด)
 - **v5.21.0**: แนบ Stop-hook handler `hooks-handlers/check_answer_terms_stop.py` **แต่ยังไม่เปิดใช้** — ต้องยืนยันก่อนว่า Cowork/Claude Desktop รัน plugin hook (เคสที่หลุดเกิดบน Desktop) และต้องแก้ชื่อ interpreter ให้ตรงเครื่อง (บน Windows `python` อาจเป็น alias ของ Microsoft Store ที่ค้าง) ⇒ วิธีเปิดและข้อควรระวังอยู่ใน README หัวข้อ "Answer Term Guard"
 
