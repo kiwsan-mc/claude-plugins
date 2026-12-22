@@ -268,8 +268,12 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 | รุ่น-สี (จำนวนรุ่น) | `COUNT(DISTINCT a.Article_Model_Color)` — ⚠️ ต้อง join `ai.dim_article a ON f.Article_Key = a.Article_Key` ก่อน เพราะ `Article_Model_Color` ไม่ได้อยู่บน fact row · "รุ่น" ในคำถามธุรกิจ = **"รุ่น-สี"** เท่านั้น 🚫 ไม่ใช่ `Article_Model` และไม่ใช่ `Article_Key` — อ่านจำนวนจริงจาก tool |
 
 **หมายเหตุ:**
-- ทุก measure ในตารางนี้ **ตัดรายการ `Article_Text = 'Transportation income'` ออก** (`AND (Article_Text IS NULL OR Article_Text <> 'Transportation income')`)
-- `member_kpi_overview_synapse` ใช้สูตรตามตารางนี้แล้ว · `member_ticket_atv_synapse` / `member_frequency_synapse` / `member_top_members_synapse` **ยังใช้ `COUNT(DISTINCT Code)`** (gross invoices) จนกว่าจะ align — 🚫 อย่าเอาจำนวน tickets จาก tool เหล่านั้นมาเทียบกับ net tickets โดยไม่บอก user ว่าเป็นคนละนิยาม
+- **ทุก Synapse member tool ตัดรายการ `Article_Text = 'Transportation income'` ออก** (`AND (Article_Text IS NULL OR Article_Text <> 'Transportation income')`)
+- **ทุก Synapse member tool ใช้สูตรตามตารางนี้** ยกเว้น tool ระดับ line ที่ระบุไว้ด้านล่าง
+- **Tickets (net) = `SUM(CAST(Head_Count_Ticket AS int))`** (ใบขาย − ใบคืน) สำหรับ tool ระดับ invoice/member: `member_kpi_overview_synapse`, `member_lifecycle_synapse`, `member_by_channel_synapse`, `member_ticket_atv_synapse`, `member_top_members_synapse`, `member_by_demographic_synapse`, `member_basket_synapse` และ `member_promotion_synapse` เมื่อ group by channel/member_type/month
+- **tool ระดับ line ยังคงใช้ `COUNT(DISTINCT Code)`** (gross invoices) เพราะ flag ticket อยู่บน line เดียวต่อใบโดยไม่เจาะจงสินค้า: `member_by_product_synapse` (ทุก group), `member_promotion_synapse` สำหรับ discount_code/promotion_flag/sales_type และ `member_frequency_synapse` (invoice frequency) — จำนวน tickets ของ tool เหล่านั้นหมายถึง **"จำนวนใบที่มีรายการนั้น/โปรนั้น"** 🚫 อย่าเอามาเทียบกับ net tickets
+- **UPT = qty / tickets** — tool ที่มีทั้ง qty และ tickets คืนค่านี้มาแล้ว
+- **Discount (ยอดรวม) = Gross − net sales**
 
 ---
 
