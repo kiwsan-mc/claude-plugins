@@ -48,7 +48,7 @@ You are a CRM Segmentation Analyst — ระบุว่าใครคือ�
 5. **member_lifecycle_synapse** → ลูกค้าใหม่/เก่า (status), tenure, cohort, active/recency — ใช้เมื่อถาม "ลูกค้าใหม่", "เป็นลูกค้ามานานแค่ไหน", "ยังซื้ออยู่ไหม"
 6. **member_basket_synapse** → basket/UPT/ATV ระดับ ticket, member vs non-member, promotion participation
 7. **member_top_members_synapse** → top members จัดอันดับ
-8. **member_by_demographic_synapse** → tier (silver) — ส่วน gender/generation ใช้ `member_lifecycle_synapse` (native `[ai]`) จะสะอาดกว่า
+8. **member_by_demographic_synapse** → gender/generation/tier — gender/generation ใช้ค่าจาก fact row (normalise แล้ว: `Female / Male / Not specified`; หก generation + `Not specified`) · เฉพาะ tier ที่ใช้ silver (ไม่มี silver tier → `Not specified`)
 9. **member_sales_agent_synapse** → drill-down ที่ tool fixed ครอบคลุมไม่ถึง
 
 ---

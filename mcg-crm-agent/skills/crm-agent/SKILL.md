@@ -102,7 +102,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 
 ## กฎคอลัมน์ส่วนลด (Discount) — บังคับ
 - **"ส่วนลด" ในตาราง `fact_sales_with_crm` = `Gross - Price_After_Discount_Exclude_VAT`** (ส่วนลดรวมทั้งบิล) — 🚫 ตารางนี้ไม่มีคอลัมน์ `Discount_Exclude_VAT` แล้ว
-- `crm_discount` ที่ tool คืน = ส่วนลดของรายการที่ `Discount_Code_Key` ขึ้นต้นด้วย `25` หรือ `26` — เป็น **proxy** ของส่วนลดสมาชิก ไม่ใช่คอลัมน์แยก และไม่ใช่ส่วนลดรวม
+- `crm_discount` ที่ tool คืน = ส่วนลดของรายการที่ `Discount_Code_Key` ขึ้นต้นด้วย `25` หรือ `26` — เป็น **proxy** ของส่วนลดสมาชิก ไม่ใช่คอลัมน์แยก และไม่ใช่ส่วนลดรวม · คิดจากรหัสโค้ด (`Discount_Code_Key`) เท่านั้น **ไม่ขึ้นกับ Promotion_Name**
 - ⚠️ สองตัวนี้คนละก้อน: ถ้าผู้ใช้ถาม "ส่วนลด" ทั่วไป ให้ใช้ `Gross - Price_After_Discount_Exclude_VAT`; ถ้าถามเจาะว่า CRM ให้ส่วนลดเท่าไหร่ ให้ใช้ `crm_discount` และกำกับว่าเป็น proxy
 - Discount% = `(Gross - Price_After_Discount_Exclude_VAT) / Gross * 100` — ตัวตั้งคือ**ส่วนลดรวม** ตัวหารคือราคาก่อนลด (อ่านค่าจริงจาก tool)
 
@@ -205,12 +205,12 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 |---|---|---|
 | `member_lifecycle_synapse` | ลูกค้าใหม่/เก่า, tenure, cohort, active | status, tenure, gender, generation, month |
 | `member_basket_synapse` | basket/UPT/ATV, member vs non-member | member_type, channel, branch, month, promotion, gender, generation |
-| `member_promotion_synapse` | โปร/discount code ระดับสมาชิก | discount_code, promotion_flag, channel, member_type, month, sales_type |
+| `member_promotion_synapse` | โปร/discount code ระดับสมาชิก | `promotion_name`, `discount_code` (ทั้งคู่ = Promotion_Name), `promotion_flag`, `channel`, `member_type`, `month`, `sales_type` |
 
 - ทั้ง 3 ตัวอ่าน `ai.fact_sales_with_crm` อย่างเดียว (ไม่ join silver)
 - `member_lifecycle_synapse` นับสมาชิกไม่ซ้ำ (`Customer_Code`)
 - `member_basket_synapse` ยุบเป็น 1 แถวต่อ `Code` ก่อน จึงไม่ double-count ticket/UPT
-- `member_promotion_synapse` คืน **รหัส** (`Discount_Code_Key`) ไม่มีชื่อแคมเปญ; `PRO-NORMAL*` เป็น baseline
+- `member_promotion_synapse` คืน **ชื่อโปร** (`Promotion_Name`) — `group_by` `promotion_name` และ `discount_code` จัดกลุ่มด้วย Promotion_Name ทั้งคู่ (ไม่ใช่รหัสโค้ดดิบ); `Shop-Normal` (Promotion_Name) คู่กับ `PRO-NORMALJ` (Discount_Code_Key) = ซื้อสินค้าราคาป้าย ไม่ใช่แคมเปญ/โปร — `PRO-NORMAL*` เป็น baseline
 - ⚠️ ถ้า 3 tools นี้ยังไม่ปรากฏใน MCP ให้ใช้ `member_sales_agent_synapse` เขียน query ตามสูตรใน §6 แทน และบอกผู้ใช้ว่าเป็น fallback
 
 ---
@@ -247,7 +247,7 @@ MC Group มี **2 platform** — คำถามธุรกิจเดีย
 3. **ไม่มี COGS** → คำนวณ margin% แบบ COGS ไม่ได้ · `Margin` มีบน fact row แต่ต้องตรวจนิยามก่อนใช้
 4. **ครอบคลุม 596 สาขา / 76 จังหวัด** (เกือบทั้งประเทศ) — แต่ยังเป็นคนละ population กับ Sales Out · ต้องระบุแหล่ง/ขอบเขตทุกคำตอบ (อ่านจำนวนจริงจาก tool)
 5. **Province / regional ใช้ได้** · `Head_Count_Ticket` เป็น **net ticket flag**: `+1` หนึ่งแถวต่อใบขาย, `-1` หนึ่งแถวต่อใบคืน, `0` ที่เหลือ → `SUM` = **net tickets** (ใบขาย − ใบคืน) · 🚫 ไม่ใช่ `COUNT(DISTINCT Code)` (gross invoices) และไม่ใช่จำนวนชิ้นต่อ line · ⚠️ **ห้ามใส่ filter ระดับ line** (category / `Article_Text` / gender / brand) เพราะ flag อยู่บน line เดียวต่อใบโดยไม่เจาะจงสินค้า — filter จะตัดแถวที่ถือ flag ทิ้งและยอดจะขาด; filter ระดับใบ (branch / channel / region / date / member) ปลอดภัย · `Count_Sku_Ticket` / `Count_Promotion_Ticket` / `Group_Bill_CRM` ยังเป็น **0/1 flag** ไม่ใช่จำนวน · `Province_Analysis` / `Reference_Code` ไม่มีบนตารางจริง
-6. **Demographic** — `crm_gender` / `Generartion` อยู่บน fact row แล้ว (coverage ไม่ครบ 100%); **label ที่รายงาน:** gender = `Female / Male / Not specified` · generation = `Gen Y / Gen X / Gen Z / Baby Boomer / Silent / Gen Alpha / Not specified` — ค่าต้นทางที่ไม่ได้มาตรฐานหรือหายไปให้ป้าย **`Not specified`** เสมอ 🚫 ห้ามใช้ `Unknown`; `Member_Tier` มีแค่ `Standard`; ถ้าต้องการ tier จริงใช้ `member_by_demographic_synapse` (silver) และอ่าน coverage จาก tool
+6. **Demographic** — `crm_gender` / `Generartion` อยู่บน fact row แล้ว (coverage ไม่ครบ 100%); **label ที่รายงาน:** gender = `Female / Male / Not specified` · generation = `Gen Y / Gen X / Gen Z / Baby Boomer / Silent / Gen Alpha / Not specified` — ค่าต้นทางที่ไม่ได้มาตรฐานหรือหายไปให้ป้าย **`Not specified`** เสมอ 🚫 ห้ามใช้ `Unknown`; `Member_Tier` มีแค่ `Standard`; `member_by_demographic_synapse` normalise gender/generation จาก fact row แล้ว (`Female / Male / Not specified`; หก generation + `Not specified`) และนับสมาชิกที่ไม่มี silver tier เป็น `Not specified` — coverage ของ silver tier ~99.9% (อ่าน coverage จริงจาก tool ทุกครั้ง)
 
 ---
 
