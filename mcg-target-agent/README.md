@@ -6,6 +6,9 @@ MC Group Sales Target Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v2.4.1** — `promotion_sales_synapse` เปลี่ยนฐานเป็น Promotion_Name + Promotion_Type
+- **v2.4.1**: `promotion_sales_synapse` อ่าน `ai.fact_sales_with_crm` และคืนยอดต่อ **ชื่อโปรโมชัน (`Promotion_Name`) + ประเภท (`Promotion_Type`)** — net sales · จำนวน · กำไรขั้นต้น (net − COGS) · **ตัดราคาปกติ `Shop-Normal` / `Department-Normal` ออก** (ยอดซื้อราคาปกติ ไม่ใช่แคมเปญ) · รหัสกลุ่มส่วนลดแบบเดิม (`FIXPRICE` `SD50GP` `SET1095`) ไม่ใช่สิ่งที่ tool นี้คืนแล้ว · ยังแยกจาก `pos_promotion_*` (แคมเปญหน้าร้าน POS) — คนละระบบ/คนละ population ห้ามรวมยอด
+
 **v2.4.0** — sync กับ schema จริงของ `fact_daily_sales_account`
 - **v2.4.0**: `promotion_sales_synapse` ใช้ `Date_Key` และ **ไม่คืนจำนวนใบกำกับ** (ตารางไม่มี invoice key); `Tax_Invoice_Date` / `Tax_Invoice_No` ไม่มีในตารางจริง → ใช้ `Date_Key` และไม่สัญญา invoice count
 
@@ -18,7 +21,7 @@ MC Group Sales Target Analyst Agent plugin for Claude Code / Cowork.
 
 **v2.2.0** — เพิ่ม skill `promotion-sales` (ผลตอบแทนโปรโมชัน ระดับใบกำกับ)
 - **v2.2.0**: เพิ่ม `skills/promotion-sales/` — ตอบ "โปรโมชันไหนทำยอดได้มากสุด" · "ยอดขายตามโปรโมชัน" · "โปรไหน GP% ต่ำสุด" จากยอดขายระดับใบกำกับ พร้อม eval 20 เคส · **ปิดช่องที่ skill พี่น้องประกาศเป็น false ไว้เอง** — ทั้ง `target-achievement` และ `company-account-sales` ตั้ง `โปรโมชันเดือนนี้เป็นยังไง` เป็น negative มาตั้งแต่ยังไม่มี skill รับ ⇒ ตอนนี้เป็น positive ของ `promotion-sales`
-- **v2.2.0**: บันทึกกับดักที่วัดจริง 4 ข้อ: (1) **โปรโมชันที่ได้เป็น "รหัส" ไม่ใช่ชื่อแคมเปญไทย** (`FIXPRICE` `SD50GP` `SET1095` — 81 รหัสใน ต.ค. 2026) และ **ห้ามอนุมานความหมายของรหัส** (2) 🔴 **ยอดรวมของทุกโปรโมชัน ≠ ยอดขายบริษัท** เพราะตัดแถวที่ไม่มีโปรโมชันออก — วัดจริง 1–15 ต.ค. 2026: ทั้งบริษัท ฿201.38M · เฉพาะที่มีโปร ฿188.02M · หาย ฿13.36M (**6.6%**) ⇒ บังคับให้รายงานเป็นสัดส่วนเทียบยอดบริษัท (3) **rebate เป็น 0 ทุกแถว** ⇒ ห้ามสัญญาว่าจะตอบตัวเลข rebate (4) 🔴 **รหัสโปรชุดใบกำกับ ≠ รหัสแคมเปญ POS** (`2600096` `PRO-PNTONTP`) — join ไม่ได้ และ connector นี้เข้าไม่ถึงตารางแคมเปญ ⇒ ถ้าถูกถาม **ตามชื่อแคมเปญ** ต้องบอกว่าเข้าไม่ถึงแล้วเสนอทางเลือก **ห้ามเดายอดและห้ามแทนด้วยรหัสที่ดูใกล้เคียง**
+- **v2.2.0**: บันทึกกับดักที่วัดจริง 4 ข้อ: (1) **โปรโมชันที่ได้เป็น "รหัส" ไม่ใช่ชื่อแคมเปญไทย** (`FIXPRICE` `SD50GP` `SET1095` — 81 รหัสใน ต.ค. 2026; *ฐานรหัสนี้เลิกใช้ใน v2.4.1 — ดูด้านบน*) และ **ห้ามอนุมานความหมายของรหัส** (2) 🔴 **ยอดรวมของทุกโปรโมชัน ≠ ยอดขายบริษัท** เพราะตัดแถวที่ไม่มีโปรโมชันออก — วัดจริง 1–15 ต.ค. 2026: ทั้งบริษัท ฿201.38M · เฉพาะที่มีโปร ฿188.02M · หาย ฿13.36M (**6.6%**) ⇒ บังคับให้รายงานเป็นสัดส่วนเทียบยอดบริษัท (3) **rebate เป็น 0 ทุกแถว** ⇒ ห้ามสัญญาว่าจะตอบตัวเลข rebate (4) 🔴 **รหัสโปรชุดใบกำกับ ≠ รหัสแคมเปญ POS** (`2600096` `PRO-PNTONTP`) — join ไม่ได้ และ connector นี้เข้าไม่ถึงตารางแคมเปญ ⇒ ถ้าถูกถาม **ตามชื่อแคมเปญ** ต้องบอกว่าเข้าไม่ถึงแล้วเสนอทางเลือก **ห้ามเดายอดและห้ามแทนด้วยรหัสที่ดูใกล้เคียง**
 
 **v2.1.25** — กวาดตัวเลขธุรกิจค้างในประโยคกฎ: ติด caption หลักฐาน + ตัดค่าที่ไม่ต้อง pin
 - **v2.1.25**: รัน lint `tools/check-pinned-values.py` กวาดตัวเลขสด 7 จุดใน 2 ไฟล์สกิล · ติด **caption หลักฐาน** (วันที่ + guard: `📌 หลักฐาน ณ <วันที่> · ค่าชั่วขณะ (ห้ามนำไปตอบ)`) ให้บล็อกเกณฑ์คอลัมน์ของ `company-account-sales` และบล็อกวัดจริงของ `target-achievement` เพื่อคงตัวเลขไว้เป็นหลักฐาน · **ตัดค่าที่ไม่ต้อง pin**: `target-achievement` เลิกเขียนสัดส่วน `Store_Name` ว่างเป็น 93.6% เหลือ "ว่างเกือบทั้งหมด" (อ่านค่าจริงจาก tool) · **คงไว้เป็นตัวอย่างโดยตั้งใจ**: 64.35% vs 85.61% (หารเป้าเต็มเดือนด้วยยอดบางส่วน) และ ~32% (ขนาดความผิดจากการนับผิดหน่วย) เป็น counter-example/bug-shape จึงเติม "เช่น" กำกับ ไม่ใช่ค่าที่ต้องนำไปตอบ
@@ -63,7 +66,7 @@ MC Group Sales Target Analyst Agent plugin for Claude Code / Cowork.
 | `target-agent` | Sales Target Agent | กฎกลาง, tool priority, FY, achievement/GP thresholds (shared foundation) |
 | `target-achievement` | Sales Planning Analyst | เป้า vs ยอดจริง + achievement% + 🟢🟡🔴 แยก channel/สาขา/cluster/เดือน |
 | `company-account-sales` | Account Sales Analyst | ยอดขาย invoice-level + GP% + discount แยก account/channel/region/brand |
-| `promotion-sales` | Promotion Performance Analyst | ผลตอบแทนโปรโมชัน **สองฝั่งแยกกัน**: รหัสกลุ่มส่วนลด (ใบกำกับ) · ชื่อแคมเปญไทย (ที่ร้าน) |
+| `promotion-sales` | Promotion Performance Analyst | ผลตอบแทนโปรโมชัน **สองฝั่งแยกกัน**: ชื่อโปรโมชันไทย + ประเภท (ใบกำกับ) · ชื่อแคมเปญไทย (ที่ร้าน) |
 
 ## Architecture
 
