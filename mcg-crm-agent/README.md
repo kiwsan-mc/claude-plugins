@@ -6,6 +6,7 @@ MC Group CRM & Member Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+- **v1.2.2**: ตามคำตัดสิน TM 2026-12-24 — แยกนิยาม `Count_Sku_Ticket` / `Count_Promotion_Ticket` เป็น **จำนวนบิล** (ไม่ใช่ 0/1 flag): `Count_Sku_Ticket` = `+1` ต่อ SKU ของสินค้าในบิลขาย · `-1` ต่อรายการคืน → `SUM` = จำนวนบิลของสินค้านั้น / SKU-bills ("สินค้านั้นมีกี่บิล", "SKU ขายไปทั้งหมดกี่บิล") · `Count_Promotion_Ticket` = `+1` ต่อรายการโปรในบิลขาย · `-1` ต่อรายการคืน → `SUM` = จำนวนบิลที่ใช้โปร ("โปรนั้นซื้อไปกี่บิล") · `Group_Bill_CRM` ยังเป็น 0/1 flag · `member-discount` เพิ่มบรรทัด: จำนวนบิลที่ใช้โปร = `SUM(Count_Promotion_Ticket)` → `promotion_tickets`; 🚫 ไม่ใช่ `COUNT(DISTINCT Code)`
 - **v1.2.1**: เปลี่ยนชื่อตาราง CRM fact เป็น `ai.fact_sales_with_crm`
 - **v1.2.0**: อัปเดตตาม schema จริงของ `ai.fact_sales_with_crm` — `Customer_Code`, `Code`, `Price_After_Discount_Exclude_VAT`; เพิ่ม 3 tools `[ai]`-only (`member_lifecycle_synapse`, `member_basket_synapse`, `member_promotion_synapse`); แก้ scope เป็น 596 สาขา / 76 จังหวัด; ลบ pinned values ที่ล้าสมัย (2025-07-01, 86.7%, 3.5M)
 - **v1.1.19**: เก็บตกค่าที่ปักไว้ที่ lint ยังจับได้หลัง sweep แรก — `39.59%` (Discount% ตัวอย่างในช่วงเดียวกัน) · `~36%` (coverage ของ gender จาก bigdata ทั้งใน §5 และ `member-segmentation`) · `null 90%` (Province_Analysis/Head_Count_Ticket/Reference_Code) · `~1.5%` (สัดส่วนรายการที่มีส่วนลดสมาชิก) ⇒ เปลี่ยนเป็นข้อความที่ไม่ผูกตัวเลข + "อ่านค่าจริงจาก tool แล้วระบุทุกครั้ง"

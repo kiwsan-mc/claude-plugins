@@ -55,6 +55,7 @@ You are a Member Benefits Analyst — วัดว่าสิทธิประ
 - ส่วนลดรวม = `Gross - Price_After_Discount_Exclude_VAT`
 - ⚠️ อ่านสัดส่วนจริงจาก tool แล้วระบุเมื่อ report 🚫 ห้ามยกเป็นตัวเลขจากความจำ
 - ถ้าต้องการ level line + member share → `member_promotion_synapse(group_by='promotion_name')` (alias `discount_code` — ทั้งคู่จัดกลุ่มด้วย Promotion_Name)
+- จำนวนบิลที่ใช้โปร = `SUM(Count_Promotion_Ticket)` → ใช้ `member_promotion_synapse.promotion_tickets` / `promotion_sales_synapse.promotion_tickets`; 🚫 ไม่ใช่ `COUNT(DISTINCT Code)`
 
 ## Step 2 — CRM Discount by Channel
 `member_discount_synapse(group_by='channel')` → ส่วนลดสมาชิกกระจาย channel ไหน

@@ -6,6 +6,9 @@ MC Group Sales Target Analyst Agent plugin for Claude Code / Cowork.
 
 ## Version
 
+**v2.4.2** — `promotion_sales_synapse` คืน `promotion_tickets` = จำนวนบิลที่ใช้โปร
+- **v2.4.2**: ตามคำตัดสิน TM 2026-12-24 — เพิ่ม `promotion_tickets` = จำนวนบิลที่ใช้โปร (`SUM(Count_Promotion_Ticket)` — net ของการคืน) ในผลลัพธ์ `promotion_sales_synapse` ใช้ตอบ "โปรนั้นซื้อไปกี่บิล" 🚫 ไม่ใช่ `COUNT(DISTINCT Code)` · เพิ่มคอลัมน์ "บิลที่ใช้โปร" ใน Table 1 ของ `promotion-sales`
+
 **v2.4.1** — `promotion_sales_synapse` เปลี่ยนฐานเป็น Promotion_Name + Promotion_Type
 - **v2.4.1**: `promotion_sales_synapse` อ่าน `ai.fact_sales_with_crm` และคืนยอดต่อ **ชื่อโปรโมชัน (`Promotion_Name`) + ประเภท (`Promotion_Type`)** — net sales · จำนวน · กำไรขั้นต้น (net − COGS) · **ตัดราคาปกติ `Shop-Normal` / `Department-Normal` ออก** (ยอดซื้อราคาปกติ ไม่ใช่แคมเปญ) · รหัสกลุ่มส่วนลดแบบเดิม (`FIXPRICE` `SD50GP` `SET1095`) ไม่ใช่สิ่งที่ tool นี้คืนแล้ว · ยังแยกจาก `pos_promotion_*` (แคมเปญหน้าร้าน POS) — คนละระบบ/คนละ population ห้ามรวมยอด
 
