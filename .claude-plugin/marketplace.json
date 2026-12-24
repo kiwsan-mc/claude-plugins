@@ -17,6 +17,17 @@
       "homepage": "https://github.com/kiwsan-mc/claude-plugins/tree/main/mcg-sales-agent"
     },
     {
+      "name": "mcg-sales-out-agent",
+      "description": "MC Group Data Analyst Agent — ถามข้อมูลยอดขาย (Sales Out) Retail/Fashion ผ่าน MCP tools ของ mcg-sales-out-agent (Synapse) (sales_agent_synapse, retail_sales_schema_cheatsheet_synapse) บนตาราง ai.daily_sales_snapshot. Sales Out = snapshot (sales rows only); ai.fact_sales_and_stock_daily is a separate population and is not Sales Out. cogs/standard_cost_adj are NULL from 2026-11-01, so margin for that period is [MISSING]. ใช้เมื่อ user ถามเรื่องยอดขาย, Sales Out, สินค้า, แนวโน้ม, สมาชิก, หรือ KPI ของ MC Group · ปลั๊กอิน Synapse Sales Out แยกต่างหากจาก mcg-sales-agent (Postgres)",
+      "author": {
+        "name": "MC Group AI Platform",
+        "email": "ai-platform@mcjeans.com"
+      },
+      "category": "productivity",
+      "source": "./mcg-sales-out-agent",
+      "homepage": "https://github.com/kiwsan-mc/claude-plugins/tree/main/mcg-sales-out-agent"
+    },
+    {
       "name": "mcg-inventory-agent",
       "description": "MC Group Inventory Analyst Agent — ถามข้อมูลสินค้าคงคลัง (stock on hand), stock aging, ของค้าง/ขายไม่ออก, เงินจมในสต็อก, การสั่งซื้อ (PO) และ PO ค้างส่ง, และการโอนย้ายสต็อก (STO) ผ่าน Synapse MCP tools. ใช้เมื่อ user ถามเรื่องสต็อก, สินค้าคงเหลือ, ของค้าง/ค้างเกิน 6 เดือน, เงินจมในสต็อก, สินค้าค้าง/aging, มูลค่าสต็อก, การเติมสินค้า, PO/GR, PO ค้างส่ง, โอนสต็อกระหว่างสาขา",
       "author": {
